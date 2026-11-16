@@ -2322,3 +2322,32 @@ html.react-app .pdf-viewer-page-nav input {
 .textLayer.selecting .endOfContent {
     top: 0;
 }
+
+/* Hinweis-Karte bei erreichtem Anfrage-Limit bzw. Sperre des KI-Assistenten
+   (Startseite, services/assistant_guard.py). */
+.limit-notice {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    color: var(--danger);
+    background: var(--danger-bg);
+    border: 1px solid var(--danger-border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+}
+
+.limit-notice > i {
+    font-size: 1.3rem;
+    margin-top: 2px;
+}
+
+.limit-notice p {
+    margin: 4px 0 0;
+}
+
+.limit-notice-countdown {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.85;
+}

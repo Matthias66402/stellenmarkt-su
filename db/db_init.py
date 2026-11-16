@@ -308,5 +308,32 @@ def init_db():
                 )
             """)
             cur.execute("CREATE INDEX IF NOT EXISTS cover_letters_user_job_idx ON cover_letters (user_id, job_id)")
+
+            # Bot-Schutz/Quotas des KI-Assistenten (services/assistant_guard.py):
+            # jede Anfrage (auch abgelehnte) wird protokolliert, Sperren separat.
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS assistant_requests (
+                    id SERIAL PRIMARY KEY,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    ip VARCHAR(64) NOT NULL,
+                    device_id VARCHAR(64),
+                    fingerprint VARCHAR(64),
+                    user_id INT,
+                    allowed BOOLEAN NOT NULL DEFAULT FALSE,
+                    reason VARCHAR(200)
+                )
+            """)
+            for column in ("ip", "device_id", "fingerprint", "user_id"):
+                cur.execute(
+                    f"CREATE INDEX IF NOT EXISTS assistant_requests_{column}_idx "
+                    f"ON assistant_requests ({column}, created_at)"
+                )
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS assistant_bans (
+                    key VARCHAR(100) PRIMARY KEY,
+                    until TIMESTAMP NOT NULL,
+                    reason VARCHAR(200)
+                )
+            """)
     finally:
         conn.close()

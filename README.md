@@ -46,6 +46,36 @@ Zentral in `frontend/src/config.js`:
 
 Das Backend akzeptiert `per_page` von 1 bis zur größten Option aus `JOBS_PER_PAGE_OPTIONS` (`api/jobs.py`, 100) bzw. `CUSTOMERS_PER_PAGE_OPTIONS` (`api/customers.py`, 50) und ersetzt alles andere durch seinen Standardwert. Die Optionslisten bestimmen nur noch die Auswahl im Pager. `/api/jobs` liefert zusätzlich `total` (Anzahl der Treffer).
 
+## Bot-Schutz des KI-Assistenten
+
+Der Assistent auf der Startseite ist ohne Login nutzbar und kostet pro Frage ein Embedding plus einen Chat-Call. `POST /api/assistant/ask` läuft deshalb vor jedem KI-Aufruf durch `services/assistant_guard.py` (`check()`).
+
+**Gezählt wird pro Nutzergerät**, getrennt je Schlüssel: Geräte-ID (im signierten Flask-Session-Cookie, gesetzt von `GET /api/assistant` beim Laden der Startseite, überlebt das Abmelden), Browser-Fingerprint (Header `X-Client-Fingerprint`, SHA-256 aus `frontend/src/api/fingerprint.js`) und eingeloggt zusätzlich die `user_id`. Es gilt der strengste Schlüssel — wer Cookies löscht, hängt weiter am Fingerprint.
+
+**Die IP ist bewusst kein Geräte-Schlüssel**: Hinter NAT (Firmennetz, Mobilfunk, Docker-Desktop-Gateway) teilen sich viele Nutzer eine IP. Erreicht ein Gerät sein Limit oder wird gesperrt, betrifft das nur dieses Gerät, nicht alle Nutzer derselben IP. Die IP hat nur ein großzügiges Sammellimit als Kostendeckel gegen Bots, die Cookie und Fingerprint ständig wechseln, und wird nie gesperrt. Clients ganz ohne Geräte-ID und Fingerprint (praktisch nur Bots) teilen sich pro IP ein gemeinsames, gedrosseltes Kontingent, das echte Browser nicht berührt.
+
+| Regel | Grenze | Reaktion |
+|---|---|---|
+| Burst | 3 / Minute (eingeloggt 10) | 429 „Limit erreicht, bitte später erneut versuchen“ |
+| Tagesquota | 100 / rollierende 24 h | 429 |
+| Bot-Verdacht (siehe unten) | 1 / Minute | 429; ab 5 Ablehnungen in 10 min → 1 h Sperre des Geräts (403) |
+| Hämmern | > 10 Anfragen (auch abgelehnte) in 10 s je Gerät | 1 h Sperre des Geräts (403) |
+| IP-Sammellimit (alle Geräte einer IP) | 30 / Minute, 1000 / 24 h | 429 |
+
+Antworten bei Ablehnung: `{error, reason, retry_after}` plus `Retry-After`-Header; die Startseite zeigt eine Hinweis-Karte mit Countdown und sperrt bis dahin den Absenden-Button. Zusätzlich sind Fragen auf 1000 Zeichen begrenzt. Grenzwerte als Konstanten oben in `services/assistant_guard.py`.
+
+**Bot-Signale** (`services/bot_signals.py`):
+- **TLS-Fingerprint passt nicht zum User-Agent**: Flask sieht keinen TLS-Handshake, daher terminiert ein HAProxy-Container (`proxy/haproxy.cfg`) TLS unter `https://localhost:8443` und reicht den ClientHello als `X-TLS-*`-Header weiter. Chrome/Edge/Safari senden immer GREASE-Werte (Chrome zusätzlich ALPN `h2`), Firefox die Extension `record_size_limit` — fehlt das bei passendem User-Agent, ist der Browser vorgetäuscht (typisch: Python/curl/Go mit kopiertem Chrome-UA).
+- Nicht-Browser-User-Agent (curl, python-requests, …).
+- Fehlende Browser-Header (`Sec-Fetch-*`, `Accept-Language`, `Origin`, bei Chromium `Sec-CH-UA`) — greift auch ohne Proxy.
+- Kein Geräte-Cookie (Seite nie geladen) bzw. kein gültiger Fingerprint.
+
+Die X-TLS-*/X-Forwarded-For-Header wertet Flask nur aus, wenn `X-Proxy-Secret` dem `PROXY_SHARED_SECRET` aus `.env` entspricht — direkt an Port 5003 gefälschte Header werden ignoriert.
+
+Protokoll und Sperren liegen in den Tabellen `assistant_requests` (jede Anfrage inkl. Grund, nach 2 Tagen gelöscht) und `assistant_bans`. Sperre manuell aufheben: `DELETE FROM assistant_bans;`.
+
+**Grenzen:** Werkzeuge wie curl-impersonate können echte Browser-ClientHellos nachbilden; der Fingerprint lässt sich mit Aufwand variieren. Unter Docker Desktop (Windows/macOS) sehen App und Proxy alle Clients mit derselben Gateway-IP (z.B. `172.19.0.1`) — das IP-Sammellimit gilt dort also für alle lokalen Clients gemeinsam. Baugleiche Geräte mit identischem Browser (z.B. einheitliche Firmenrechner) können denselben Fingerprint haben und teilen sich dann dessen Limit. Im Betrieb nur Port 8443 veröffentlichen, sonst umgehen Anfragen an 5003/5173 den TLS-Check (die übrigen Signale greifen dort weiterhin).
+
 ## Lebenslauf auf eine Stelle zuschneiden
 
 Nutzer mit Rolle `user` können auf der Stellen-Detailseite (rechte Spalte „Lebenslauf anpassen“) eine eigene Lebenslauf-Version per KI auf genau diese Stelle zuschneiden lassen — ohne etwas zu erfinden. Unter der gewählten Ausgangsversion zeigt das Panel deren Passung zur Stelle (Prozent, Balken) samt „Warum passt das?“; die Werte liefert `GET /api/resumes?job_id=<id>` als `job_similarity` je Version.
@@ -204,7 +234,8 @@ migrate_mysql_to_postgres.py  Einmaliges Migrationsskript MySQL → PostgreSQL
 static/                    style.css (von React genutzt), lokales Font Awesome, Logo (static/pics/)
 data/                      Generierte/hochgeladene Dateien, von Git ausgeschlossen, per Bind-Mount persistent (./data)
 Dockerfile                 Python-3.14-slim-Image für die App
-docker-compose.yml         App + PostgreSQL + React-Dev-Server
+docker-compose.yml         App + PostgreSQL + React-Dev-Server + TLS-Proxy
+proxy/                     HAProxy-Konfiguration (TLS + ClientHello-Fingerprint) und Zertifikats-Skript
 .github/workflows/main.yml CI: Syntaxcheck, Smoke-Test, Docker-Build
 .env.example                Vorlage für Umgebungsvariablen
 ```
@@ -247,7 +278,7 @@ cp .env.example .env   # Werte eintragen
 docker compose up --build
 ```
 
-Startet App, PostgreSQL und den React-Dev-Server zusammen; DB-Daten in einem benannten Volume (`aiproject_postgres_data`), generierte PDFs unter `./data`. Die Oberfläche läuft unter `http://localhost:5173`; `http://localhost:5003` liefert nur noch die JSON-API/Swagger-Doku.
+Startet App, PostgreSQL, den React-Dev-Server und den TLS-Proxy (HAProxy, siehe [Bot-Schutz](#bot-schutz-des-ki-assistenten)) zusammen; DB-Daten in einem benannten Volume (`aiproject_postgres_data`), generierte PDFs unter `./data`. Die Oberfläche läuft unter **`https://localhost:8443`** (selbstsigniertes Zertifikat, beim ersten Start vom Service `certgen` nach `proxy/certs/` erzeugt — Browser-Warnung einmalig bestätigen); dort ist alles same-origin, der Proxy verteilt Flask-Pfade an die App und den Rest an Vite. `http://localhost:5173` funktioniert weiterhin (Vite leitet die Flask-Pfade dann selbst weiter, `VITE_DEV_API_PROXY`), allerdings ohne TLS-Fingerprint. `http://localhost:5003` liefert nur die JSON-API/Swagger-Doku.
 
 `docker-compose.yml` lädt `.env` nur **einmalig beim Erstellen** des App-Containers. Änderungen werden erst nach `docker compose up -d app` (Neuerstellung) wirksam. Reine Python-Änderungen übernimmt dagegen der Flask-Debug-Reloader automatisch; Änderungen an `requirements.txt`/dem `Dockerfile` brauchen `docker compose build app`.
 
@@ -261,6 +292,7 @@ Startet App, PostgreSQL und den React-Dev-Server zusammen; DB-Daten in einem ben
 | `LANGFUSE_BASE_URL` | Langfuse-Instanz, z.B. `https://cloud.langfuse.com` (EU) oder `https://us.cloud.langfuse.com` (US) |
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | Verbindungsdaten zur PostgreSQL-Datenbank |
 | `SECRET_KEY` | Flask-Session-Secret |
+| `PROXY_SHARED_SECRET` | Geteiltes Geheimnis zwischen TLS-Proxy und Flask (beliebiger langer Zufallswert, z.B. `python -c "import secrets;print(secrets.token_hex(32))"`). Ohne Wert werden TLS-Fingerprint und `X-Forwarded-For` ignoriert |
 | `FLASK_DEBUG` | `1` aktiviert Flask-Debug-Modus (Auto-Reloader + Werkzeug-Debugger). Standard: aus. In `docker-compose.yml` für die Entwicklung gesetzt; **nie im öffentlichen Betrieb**, da der Debugger Codeausführung erlaubt |
 
 `.env` ist per `.gitignore` von Git ausgeschlossen — nur `.env.example` wird versioniert.

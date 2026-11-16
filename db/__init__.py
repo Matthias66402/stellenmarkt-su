@@ -38,4 +38,11 @@ from models import (
     get_cover_letter,
     list_cover_letters,
     delete_cover_letter,
+    log_assistant_request,
+    update_assistant_request,
+    assistant_request_times,
+    active_assistant_ban,
+    create_assistant_bans,
+    purge_assistant_guard_data,
+    db_now,
 )

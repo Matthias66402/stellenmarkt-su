@@ -30,8 +30,10 @@ services:
       DB_PORT: 5432
       # Dev-Setup: Flask-Reloader + Debugger an (app.py). Für den Betrieb weglassen.
       FLASK_DEBUG: "1"
-      # Origin des React-PoC-Frontends (frontend/) - für CORS auf den /api/*-Routen.
-      FRONTEND_ORIGIN: http://localhost:5173
+      # Origin des React-PoC-Frontends - für CORS auf den /api/*-Routen. Über den
+      # TLS-Proxy (Service "proxy") ist alles same-origin, CORS greift dann nur
+      # noch beim direkten Aufruf des Vite-Ports.
+      FRONTEND_ORIGIN: https://localhost:8443
     ports:
       - "5003:5003"
     volumes:
@@ -71,13 +73,52 @@ services:
     # würde man das in ein eigenes Image mit vorinstallierten Abhängigkeiten packen.
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
     environment:
-      VITE_API_BASE_URL: http://localhost:5003
+      # Leer = relative Pfade (same-origin hinter dem TLS-Proxy). Beim direkten
+      # Aufruf von http://localhost:5173 leitet der Vite-Dev-Server die
+      # Flask-Pfade selbst an die App weiter (VITE_DEV_API_PROXY, vite.config.js).
+      VITE_API_BASE_URL: ""
+      VITE_DEV_API_PROXY: http://app:5003
+      # HMR-Websocket über den Proxy-Port statt 5173.
+      VITE_HMR_CLIENT_PORT: "8443"
     ports:
       - "5173:5173"
     volumes:
       - ./frontend:/app
     depends_on:
       - app
+
+  # Einmalig: selbstsigniertes Zertifikat für https://localhost:8443 erzeugen
+  # (proxy/certs/, nicht im Git). Beendet sich danach sofort.
+  certgen:
+    image: alpine:3.20
+    container_name: aiproject_certgen
+    command: sh /proxy/gen-cert.sh
+    volumes:
+      - ./proxy/gen-cert.sh:/proxy/gen-cert.sh:ro
+      - ./proxy/certs:/certs
+
+  # TLS-Terminierung mit ClientHello-Fingerprint (Bot-Schutz des KI-Assistenten,
+  # siehe proxy/haproxy.cfg und services/bot_signals.py). Einstiegspunkt für den
+  # Browser: https://localhost:8443. Im echten Betrieb nur diesen Port
+  # veröffentlichen - Anfragen direkt an 5003/5173 haben keinen TLS-Fingerprint.
+  proxy:
+    image: haproxy:3.0-alpine
+    container_name: aiproject_proxy
+    restart: unless-stopped
+    environment:
+      PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET}
+    ports:
+      - "8443:8443"
+    volumes:
+      - ./proxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ./proxy/certs:/certs:ro
+    depends_on:
+      certgen:
+        condition: service_completed_successfully
+      app:
+        condition: service_started
+      frontend:
+        condition: service_started
 
 volumes:
   aiproject_postgres_data:

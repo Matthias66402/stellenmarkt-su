@@ -150,5 +150,10 @@ def logout():
         schema:
           $ref: '#/definitions/SuccessResponse'
     """
+    # Geräte-ID der KI-Assistent-Limits (api/assistant.py) überlebt das Abmelden,
+    # sonst gälte die nächste Frage auf der Startseite als Bot ohne Cookie.
+    device_id = session.get("device_id")
     session.clear()
+    if device_id:
+        session["device_id"] = device_id
     return jsonify(success=True)

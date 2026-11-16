@@ -1,0 +1,2 @@
+# Werden in Linux-Containern gelesen/ausgeführt - CRLF (core.autocrlf) würde sie brechen.
+proxy/* text eol=lf

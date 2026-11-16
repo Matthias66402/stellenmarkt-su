@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { apiGet, apiPost } from '../api/client'
+import { getFingerprint } from '../api/fingerprint'
 import LoginForm from '../components/LoginForm'
+
+function formatDuration(seconds) {
+    const h = Math.floor(seconds / 3600)
+    const m = Math.floor((seconds % 3600) / 60)
+    const s = seconds % 60
+    if (h > 0) return `${h} Std. ${m} Min.`
+    if (m > 0) return `${m} Min. ${s} Sek.`
+    return `${s} Sek.`
+}
 
 export default function HomePage() {
     const { user } = useOutletContext()
@@ -11,6 +21,10 @@ export default function HomePage() {
     const [answer, setAnswer] = useState('Die KI wartet auf deine Frage ...')
     const [asking, setAsking] = useState(false)
     const [error, setError] = useState('')
+    // Limit/Sperre vom Server (429/403, services/assistant_guard.py):
+    // { message, banned, until } - until = Zeitpunkt (ms), ab dem wieder gefragt werden darf.
+    const [limit, setLimit] = useState(null)
+    const [now, setNow] = useState(Date.now())
 
     useEffect(() => {
         apiGet('/api/assistant')
@@ -19,7 +33,24 @@ export default function HomePage() {
                 setModel(data.default_model)
             })
             .catch((err) => setError(err.message))
+        // Fingerprint schon vorab berechnen, damit die erste Frage nicht wartet.
+        getFingerprint()
     }, [])
+
+    // Sekündlicher Countdown, solange ein Limit aktiv ist.
+    useEffect(() => {
+        if (!limit) return undefined
+        const timer = setInterval(() => {
+            const current = Date.now()
+            setNow(current)
+            if (current >= limit.until) setLimit(null)
+        }, 1000)
+        return () => clearInterval(timer)
+    }, [limit])
+
+    const limitSeconds = limit
+        ? Math.max(0, Math.ceil((limit.until - now) / 1000))
+        : 0
 
     async function handleSubmit(e) {
         e.preventDefault()
@@ -27,14 +58,26 @@ export default function HomePage() {
         setError('')
         setAnswer('')
         try {
-            const data = await apiPost('/api/assistant/ask', {
-                question,
-                model,
-            })
+            const fingerprint = await getFingerprint()
+            const data = await apiPost(
+                '/api/assistant/ask',
+                { question, model },
+                fingerprint ? { 'X-Client-Fingerprint': fingerprint } : {},
+            )
             setAnswer(data.answer)
             setModel(data.model)
         } catch (err) {
-            setError(err.message)
+            if (err.status === 429 || err.status === 403) {
+                const retryAfter = Number(err.data?.retry_after) || 60
+                setNow(Date.now())
+                setLimit({
+                    message: err.message,
+                    banned: err.status === 403,
+                    until: Date.now() + retryAfter * 1000,
+                })
+            } else {
+                setError(err.message)
+            }
         } finally {
             setAsking(false)
         }
@@ -57,6 +100,25 @@ export default function HomePage() {
                     liest sich schlecht. */}
                 <div style={{ maxWidth: 640 }}>
                     {error && <p className="form-error">{error}</p>}
+                    {limit && (
+                        <div className="limit-notice" role="alert">
+                            <i
+                                className={`fa-solid ${limit.banned ? 'fa-ban' : 'fa-hourglass-half'}`}
+                            />
+                            <div>
+                                <strong>
+                                    {limit.banned
+                                        ? 'Zugriff vorübergehend gesperrt'
+                                        : 'Limit erreicht'}
+                                </strong>
+                                <p>{limit.message}</p>
+                                <p className="limit-notice-countdown">
+                                    Wieder möglich in{' '}
+                                    {formatDuration(limitSeconds)}
+                                </p>
+                            </div>
+                        </div>
+                    )}
                     <form onSubmit={handleSubmit}>
                         <div>
                             <label htmlFor="name-input">Deine Frage</label>
@@ -94,7 +156,7 @@ export default function HomePage() {
                         <button
                             id="special-btn"
                             type="submit"
-                            disabled={asking || !question.trim()}
+                            disabled={asking || !question.trim() || !!limit}
                         >
                             ✨ Anfrage
                         </button>

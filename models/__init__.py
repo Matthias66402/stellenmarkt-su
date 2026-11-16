@@ -13,3 +13,14 @@ from models.job import Job, list_jobs, count_jobs, count_active_jobs, count_acti
 from models.resume import Resume, create_resume, get_resume, list_resumes_for_user, delete_resume, find_matching_resumes
 from models.match_explanation import MatchExplanation, get_match_explanation, save_match_explanation
 from models.cover_letter import CoverLetter, create_cover_letter, get_cover_letter, list_cover_letters, delete_cover_letter
+from models.assistant_guard import (
+    AssistantRequest,
+    AssistantBan,
+    log_assistant_request,
+    update_assistant_request,
+    assistant_request_times,
+    active_assistant_ban,
+    create_assistant_bans,
+    purge_assistant_guard_data,
+    db_now,
+)

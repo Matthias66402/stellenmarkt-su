@@ -41,7 +41,8 @@ app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 # benötigt kein CORS). Rein statische, öffentliche Assets, daher "*" ohne Credentials.
 _frontend_origin = os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173")
 CORS(app, resources={
-    r"/api/*": {"origins": _frontend_origin, "supports_credentials": True},
+    # Retry-After: Wartezeit bei Limit/Sperre des KI-Assistenten (api/assistant.py).
+    r"/api/*": {"origins": _frontend_origin, "supports_credentials": True, "expose_headers": ["Retry-After"]},
     r"/jobs/extract-upload": {"origins": _frontend_origin, "supports_credentials": True},
     # Lebenslauf-Dateien: Download-Button im Lebenslauf-Fenster lädt per fetch
     # (frontend ResumeViewerWindow).
@@ -92,6 +93,14 @@ swagger = Swagger(app, config={
             "type": "object",
             "properties": {"error": {"type": "string"}},
         },
+        "RateLimitResponse": {
+            "type": "object",
+            "properties": {
+                "error": {"type": "string"},
+                "reason": {"type": "string", "description": "banned, hammer, suspicious, burst oder daily"},
+                "retry_after": {"type": "integer", "description": "Sekunden bis zur nächsten möglichen Anfrage"},
+            },
+        },
         "SuccessResponse": {
             "type": "object",
             "properties": {"success": {"type": "boolean"}},
@@ -114,7 +123,7 @@ db.init_db()
 # Endpunkte/Datei-Auslieferung, keine Seiten mehr, und React-Router-Pfade
 # tauchen dort gar nicht auf. Bei neuen React-Seiten hier manuell ergänzen.
 REACT_PAGES = [
-    ("/", "Startseite mit dem KI-Assistenten (diese Seite); ausgeloggt rechts daneben eine eigene Karte zum Anmelden"),
+    ("/", "Startseite mit dem KI-Assistenten (diese Seite); ausgeloggt rechts daneben eine eigene Karte zum Anmelden. Der Assistent ist begrenzt: höchstens 3 Fragen pro Minute (eingeloggt 10) und 100 pro Tag je Gerät, danach erscheint 'Limit erreicht, bitte später erneut versuchen'"),
     ("/login", "Anmeldeseite für bestehende Nutzer. Erreichbar über das Konto-Menü oben rechts in der Navigation (Symbol + Beschriftung 'Konto'), dort auf 'Anmelden' klicken - nur sichtbar, wenn niemand eingeloggt ist"),
     ("/register", "Registrierungsseite für neue Nutzer. Erreichbar über das Konto-Menü oben rechts in der Navigation (Symbol + Beschriftung 'Konto'), dort auf 'Registrieren' klicken - nur sichtbar, wenn niemand eingeloggt ist"),
     ("/jobs", "Stellenangebote: Liste für alle sichtbar (auch nicht eingeloggt), im Hauptmenü als 'Stellenangebote' verlinkt, mit Suche, Seitenblättern und pro Zeile 'Ansehen' bzw. 'Bearbeiten'/'Löschen'. Für eingeloggte Nutzer mit Rolle 'user' sind Stellen hervorgehoben und mit 'Passt zu dir' samt Prozentwert markiert, wenn einer ihrer Lebensläufe zu über 70 % zur Stelle passt (Vektor-Ähnlichkeit) und die Stelle heute gültig ist. Rolle 'user' hat außerdem die Auswahl 'Entfernung' (Wohnortnähe bis 10 km, bis 25 km, bis 50 km, bis 100 km, umzugsbereit = ohne Entfernungsfilter, Voreinstellung): sie zeigt nur Stellen bis zur gewählten Luftlinie um die im eigenen Profil hinterlegte PLZ (URL-Parameter distance=near/25/50/100); ohne hinterlegte PLZ ist die Auswahl gesperrt. Für Nutzer mit Rolle 'customer' zeigen die eigenen Stellen einen Hinweis wie '3 passende Kandidat:innen', der zur Stellenseite mit den Kandidat:innen führt. Neue Stelle anlegen für Admins (beliebiger Kunde) sowie für Nutzer mit Rolle 'customer' und zugeordnetem Stellenanbieter (nur für den eigenen Kunden) - dabei kann optional ein Stellenangebot-Dokument (PDF, .docx, .odt) hochgeladen werden, das Position, PLZ, Stadt und eine Zusammenfassung als Beschreibung automatisch befüllt. Rolle 'customer' hat zusätzlich den Filter 'Alle/Eigene Stellenangebote/Eigene Stellenangebote mit passenden Kandidaten' (URL-Parameter scope=own bzw. scope=own_matching); der Eintrag 'Stellenangebote' im Konto-Menü öffnet die Liste direkt mit 'Eigene'. Rolle 'user' hat analog den Filter 'Alle/Passende Stellenangebote' (scope=matching, nur heute gültige Stellen mit über 70 % Ähnlichkeit zu einem eigenen Lebenslauf, kombinierbar mit 'Entfernung'); der Eintrag 'Stellenangebote' im Konto-Menü öffnet die Liste direkt mit 'Passende'. Admins haben den Filter 'Alle/Stellenangebote mit passenden Kandidaten' (scope=with_candidates)"),

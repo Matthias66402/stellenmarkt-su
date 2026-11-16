@@ -6,8 +6,11 @@ async function request(path, options = {}) {
   const isFormData = options.body instanceof FormData
   const response = await fetch(`${API_BASE}${path}`, {
     credentials: 'include',
-    headers: isFormData ? undefined : { 'Content-Type': 'application/json' },
     ...options,
+    headers: {
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+      ...options.headers,
+    },
   })
 
   let data = null
@@ -27,8 +30,12 @@ async function request(path, options = {}) {
 }
 
 export const apiGet = (path) => request(path)
-export const apiPost = (path, body) =>
-  request(path, { method: 'POST', body: body instanceof FormData ? body : JSON.stringify(body) })
+export const apiPost = (path, body, headers) =>
+  request(path, {
+    method: 'POST',
+    body: body instanceof FormData ? body : JSON.stringify(body),
+    headers,
+  })
 export const apiPut = (path, body) => request(path, { method: 'PUT', body: JSON.stringify(body) })
 export const apiDelete = (path) => request(path, { method: 'DELETE' })
 

@@ -1,6 +1,12 @@
-from flask import Blueprint, current_app, jsonify, request
+from uuid import uuid4
 
+from flask import Blueprint, current_app, jsonify, request, session
+
+from services import assistant_guard
 from services.assistant_service import AVAILABLE_MODELS, DEFAULT_MODEL, ask_assistant
+
+# Längere Fragen treiben die Token-Kosten, ohne für Fragen zur Website nötig zu sein.
+MAX_QUESTION_LENGTH = 1000
 
 assistant_api = Blueprint("assistant_api", __name__, url_prefix="/api/assistant")
 
@@ -22,6 +28,10 @@ def get_assistant_info():
               items: {type: string}
             default_model: {type: string}
     """
+    # Geräte-ID für die Anfrage-Limits (services/assistant_guard.py) - landet im
+    # ohnehin signierten Flask-Session-Cookie. Wer /ask ohne vorheriges Laden
+    # der Seite aufruft (typisch für Bots), hat keine und wird hart gedrosselt.
+    session.setdefault("device_id", uuid4().hex)
     return jsonify(models=AVAILABLE_MODELS, default_model=DEFAULT_MODEL)
 
 
@@ -41,6 +51,11 @@ def ask():
           properties:
             question: {type: string}
             model: {type: string, description: "Optional - eines der Modelle aus GET /api/assistant."}
+      - in: header
+        name: X-Client-Fingerprint
+        type: string
+        required: false
+        description: SHA-256 (hex) des Browser-Fingerprints; fehlt er, gilt die Anfrage als verdächtig.
     responses:
       200:
         description: Antwort des Assistenten.
@@ -50,9 +65,17 @@ def ask():
             answer: {type: string}
             model: {type: string}
       400:
-        description: question fehlt.
+        description: question fehlt oder ist zu lang.
         schema:
           $ref: '#/definitions/ErrorResponse'
+      403:
+        description: Client vorübergehend gesperrt (Bot-Verdacht oder Hämmern), siehe Retry-After.
+        schema:
+          $ref: '#/definitions/RateLimitResponse'
+      429:
+        description: Burst-/Tageslimit bzw. Drossel für verdächtige Clients erreicht, siehe Retry-After.
+        schema:
+          $ref: '#/definitions/RateLimitResponse'
     """
     # Lazy import: build_site_map() gehört inhaltlich zu den in app.py registrierten
     # Routen und braucht app.url_map - ein Import auf Modulebene würde einen
@@ -63,6 +86,16 @@ def ask():
     question = (data.get("question") or "").strip()
     if not question:
         return jsonify(error="Bitte eine Frage eingeben."), 400
+    if len(question) > MAX_QUESTION_LENGTH:
+        return jsonify(error=f"Die Frage darf höchstens {MAX_QUESTION_LENGTH} Zeichen lang sein."), 400
+
+    decision = assistant_guard.check(request.headers, request.method, request.remote_addr, session,
+                                     current_app.logger)
+    if not decision.allowed:
+        response = jsonify(error=decision.message, reason=decision.reason, retry_after=decision.retry_after)
+        response.status_code = decision.status
+        response.headers["Retry-After"] = str(decision.retry_after)
+        return response
 
     answer, resolved_model = ask_assistant(question, data.get("model"), build_site_map(), current_app.logger)
     return jsonify(answer=answer, model=resolved_model)
