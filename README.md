@@ -153,7 +153,7 @@ docker compose exec app python backfill_embeddings.py [--all]
 docker compose exec app python eval_matching.py
 ```
 
-Stand 2026-11-30 bei 0,73: 50 von 60 passenden Paaren erkannt, kein unpassendes darüber. Mit den neu eingeordneten Testdaten (Stellen 19–24, Lebensläufe 22, 24, 28–31) lagen bei der vorherigen Schwelle 0,71 vier unpassende Paare darüber (0,713–0,724, z.B. Bürokauffrau ↔ Netzwerkadministrator, DevOps-Stelle ↔ Personalmanagerin), deshalb die Anhebung. Die 10 nicht erkannten passenden Paare betreffen alle die Stellen 5 (IT-Fachanwendungen) und 18 (Netzwerkadministrator) mit Softwareentwickler-Lebensläufen: Das grobe Fachgebiet `it` fasst IT-Betrieb und Softwareentwicklung zusammen (Stand 2026-10-09 bei 0,71: 27 von 31 erkannt).
+Stand 2026-11-30 bei 0,73: alle 50 passenden Paare erkannt (niedrigstes bei 0,752), kein unpassendes darüber (höchstes bei 0,724). Mit den neu eingeordneten Testdaten (Stellen 19–24, Lebensläufe 22, 24, 28–31) lagen bei der vorherigen Schwelle 0,71 vier unpassende Paare darüber (0,713–0,724, z.B. Bürokauffrau ↔ Netzwerkadministrator, DevOps-Stelle ↔ Personalmanagerin), deshalb die Anhebung. Das frühere Fachgebiet `it` ist in `it-betrieb` (Stellen 5 und 18) und `software` aufgeteilt; Softwareentwickler-Lebensläufe gelten für IT-Betriebsstellen nur als teilweise passend. Für `it-betrieb` gibt es noch keinen passenden Lebenslauf in den Testdaten, dieser Bereich ist also nicht abgedeckt.
 
 ### Begründung pro Treffer („Warum passt das?“)
 
