@@ -247,7 +247,7 @@ document_extraction.py     Textextraktion aus PDF/.docx/.odt-Uploads
 backfill_embeddings.py     Matching-Profile + Embeddings nachrechnen (fehlende/veraltete, --all für alle)
 eval_matching.py           Matching-Qualität gegen eval/matching_labels.json auswerten
 migrate_mysql_to_postgres.py  Einmaliges Migrationsskript MySQL → PostgreSQL
-backup_db.ps1              DB-Backup per pg_dump nach backups/ (siehe Datenbank-Backup)
+backup_db.ps1              DB-Backup per pg_dump + ZIP von data/ nach backups/ (siehe Datenbank-Backup)
 static/                    style.css (von React genutzt), lokales Font Awesome, Logo (static/pics/)
 data/                      Generierte/hochgeladene Dateien, von Git ausgeschlossen, per Bind-Mount persistent (./data)
 Dockerfile                 Python-3.14-slim-Image für die App
@@ -329,13 +329,21 @@ Es gibt bewusst keinen automatischen Bootstrap-Admin: Jede Registrierung über `
 
 ### Datenbank-Backup
 
-`backup_db.ps1` sichert die Datenbank des laufenden Containers `stellenmarkt_postgres` per `pg_dump` nach `backups/stellenmarkt_<yyyyMMdd_HHmmss>.sql` (von Git ausgeschlossen) und behält die letzten 14 Backups. Manuell: `.\backup_db.ps1`.
+`backup_db.ps1` sichert die Datenbank des laufenden Containers `stellenmarkt_postgres` per `pg_dump` nach `backups/stellenmarkt_<yyyyMMdd_HHmmss>.sql` (von Git ausgeschlossen) und packt zusätzlich den Ordner `data/` (generierte und hochgeladene PDFs, auf die die DB verweist) nach `backups/stellenmarkt_<yyyyMMdd_HHmmss>_data.zip` (derzeit ca. 11 MB). Von beiden bleiben die letzten 14 erhalten. Manuell: `.\backup_db.ps1`.
+
+Die ZIP-Einträge werden einzeln mit `/` als Trenner angelegt: `Compress-Archive` und `ZipFile.CreateFromDirectory` schreiben unter Windows PowerShell 5.1 Backslashes in die Pfade, solche ZIPs entpacken unter Linux nicht sauber.
 
 Der Dump wird im Container geschrieben und per `docker cp` byte-genau geholt. Die Ausgabe von `docker exec` darf **nicht** durch PowerShell laufen: Windows PowerShell 5.1 dekodiert sie mit der Konsolen-Codepage (z.B. 850) und macht aus Umlauten Mojibake (`ö` → `├Â`). Aus demselben Grund beim Restore nicht `Get-Content … | docker exec` verwenden:
 
 ```powershell
 docker cp backups\stellenmarkt_<Zeitstempel>.sql stellenmarkt_postgres:/tmp/restore.sql
 docker exec stellenmarkt_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/restore.sql'
+```
+
+PDFs zurückspielen (überschreibt gleichnamige Dateien in `data/`):
+
+```powershell
+Expand-Archive backups\stellenmarkt_<Zeitstempel>_data.zip -DestinationPath data -Force
 ```
 
 Für einen Restore in eine bereits initialisierte DB vorher das Schema leeren (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`) und danach `docker compose restart app`, damit `db_init` fehlende Migrationen nachzieht. Unter Windows PowerShell 5.1 zerlegt die Argumentübergabe an `docker exec` dabei verschachtelte Anführungszeichen — solche Befehle besser in Git Bash ausführen.
