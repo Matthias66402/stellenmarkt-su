@@ -45,7 +45,8 @@
         "28": "software",
         "29": "software",
         "30": "buero",
-        "31": "software"
+        "31": "software",
+        "33": "it-betrieb"
     },
     "partial": [
         ["it-betrieb", "it-chemikalien"],
@@ -65,6 +66,7 @@
         ["wissenschaft", "it-chemikalien"],
         ["ki", "software"],
         ["it-betrieb", "software"],
+        ["software", "it-betrieb"],
         ["wissenschaft", "umwelt"],
         ["buchhaltung", "buero"],
         ["verwaltung", "buero"]
