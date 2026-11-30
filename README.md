@@ -1,4 +1,6 @@
-# AiProject
+# stellenmarkt-su
+
+Abgeleitet von `AiProject`. Läuft parallel dazu mit eigenen Container-Namen (`stellenmarkt_*`) und Host-Ports: Oberfläche `https://localhost:8444`, Vite `5174`, API `5004`, Postgres laut `DB_PORT` in `.env`.
 
 Generative-AI-Testprojekt: eine React-SPA (`frontend/`) zur Verwaltung von Stellenanbietern (Kunden), Stellenangeboten und Nutzern, mit einem integrierten KI-Assistenten, der Fragen zur Website, Stellenbewerbung und Stellenveröffentlichung beantwortet. Das Backend ist eine Flask-JSON-API (`api/`) inkl. interaktiver [Swagger/OpenAPI-Dokumentation](#api-dokumentation-swagger--openapi). Die Website ist noch im Aufbau, Struktur und Funktionsumfang können sich häufig ändern.
 
@@ -65,16 +67,16 @@ Der Assistent auf der Startseite ist ohne Login nutzbar und kostet pro Frage ein
 Antworten bei Ablehnung: `{error, reason, retry_after}` plus `Retry-After`-Header; die Startseite zeigt eine Hinweis-Karte mit Countdown und sperrt bis dahin den Absenden-Button. Zusätzlich sind Fragen auf 1000 Zeichen begrenzt. Grenzwerte als Konstanten oben in `services/assistant_guard.py`.
 
 **Bot-Signale** (`services/bot_signals.py`):
-- **TLS-Fingerprint passt nicht zum User-Agent**: Flask sieht keinen TLS-Handshake, daher terminiert ein HAProxy-Container (`proxy/haproxy.cfg`) TLS unter `https://localhost:8443` und reicht den ClientHello als `X-TLS-*`-Header weiter. Chrome/Edge/Safari senden immer GREASE-Werte (Chrome zusätzlich ALPN `h2`), Firefox die Extension `record_size_limit` — fehlt das bei passendem User-Agent, ist der Browser vorgetäuscht (typisch: Python/curl/Go mit kopiertem Chrome-UA).
+- **TLS-Fingerprint passt nicht zum User-Agent**: Flask sieht keinen TLS-Handshake, daher terminiert ein HAProxy-Container (`proxy/haproxy.cfg`) TLS unter `https://localhost:8444` und reicht den ClientHello als `X-TLS-*`-Header weiter. Chrome/Edge/Safari senden immer GREASE-Werte (Chrome zusätzlich ALPN `h2`), Firefox die Extension `record_size_limit` — fehlt das bei passendem User-Agent, ist der Browser vorgetäuscht (typisch: Python/curl/Go mit kopiertem Chrome-UA).
 - Nicht-Browser-User-Agent (curl, python-requests, …).
 - Fehlende Browser-Header (`Sec-Fetch-*`, `Accept-Language`, `Origin`, bei Chromium `Sec-CH-UA`) — greift auch ohne Proxy.
 - Kein Geräte-Cookie (Seite nie geladen) bzw. kein gültiger Fingerprint.
 
-Die X-TLS-*/X-Forwarded-For-Header wertet Flask nur aus, wenn `X-Proxy-Secret` dem `PROXY_SHARED_SECRET` aus `.env` entspricht — direkt an Port 5003 gefälschte Header werden ignoriert.
+Die X-TLS-*/X-Forwarded-For-Header wertet Flask nur aus, wenn `X-Proxy-Secret` dem `PROXY_SHARED_SECRET` aus `.env` entspricht — direkt an die App (Docker: Port 5004) gefälschte Header werden ignoriert.
 
 Protokoll und Sperren liegen in den Tabellen `assistant_requests` (jede Anfrage inkl. Grund, nach 2 Tagen gelöscht) und `assistant_bans`. Sperre manuell aufheben: `DELETE FROM assistant_bans;`.
 
-**Grenzen:** Werkzeuge wie curl-impersonate können echte Browser-ClientHellos nachbilden; der Fingerprint lässt sich mit Aufwand variieren. Unter Docker Desktop (Windows/macOS) sehen App und Proxy alle Clients mit derselben Gateway-IP (z.B. `172.19.0.1`) — das IP-Sammellimit gilt dort also für alle lokalen Clients gemeinsam. Baugleiche Geräte mit identischem Browser (z.B. einheitliche Firmenrechner) können denselben Fingerprint haben und teilen sich dann dessen Limit. Im Betrieb nur Port 8443 veröffentlichen, sonst umgehen Anfragen an 5003/5173 den TLS-Check (die übrigen Signale greifen dort weiterhin).
+**Grenzen:** Werkzeuge wie curl-impersonate können echte Browser-ClientHellos nachbilden; der Fingerprint lässt sich mit Aufwand variieren. Unter Docker Desktop (Windows/macOS) sehen App und Proxy alle Clients mit derselben Gateway-IP (z.B. `172.19.0.1`) — das IP-Sammellimit gilt dort also für alle lokalen Clients gemeinsam. Baugleiche Geräte mit identischem Browser (z.B. einheitliche Firmenrechner) können denselben Fingerprint haben und teilen sich dann dessen Limit. Im Betrieb nur den Proxy-Port (8444) veröffentlichen, sonst umgehen Anfragen an 5004/5174 den TLS-Check (die übrigen Signale greifen dort weiterhin).
 
 ## Lebenslauf auf eine Stelle zuschneiden
 
@@ -95,8 +97,8 @@ Beide Endpunkte prüfen Anmeldung und Rolle `user`; die Vorschau zusätzlich, da
 
 Alle `/api/*`-Endpunkte sind über [Swagger UI](https://swagger.io/tools/swagger-ui/) ([flasgger](https://github.com/flasgger/flasgger)) interaktiv dokumentiert und direkt im Browser testbar:
 
-- **UI**: `http://localhost:5003/apidocs/`
-- **Rohe OpenAPI-Spec**: `http://localhost:5003/apispec.json`
+- **UI**: `http://localhost:5004/apidocs/` (Docker; lokal ohne Docker Port 5003)
+- **Rohe OpenAPI-Spec**: `http://localhost:5004/apispec.json`
 
 Auth läuft über das Flask-Session-Cookie: Endpoint `POST /api/auth/login` in Swagger UI mit „Try it out" ausführen (setzt das Cookie im Browser), danach funktionieren auch geschützte Endpunkte, solange `/apidocs/` und die App unter derselben Origin geöffnet sind. Die eigentlichen Parameter-/Response-Beschreibungen stehen als YAML-Docstrings direkt bei den jeweiligen Routen in `api/*.py`; die Konfiguration (Titel, Security-Definition fürs Session-Cookie, gemeinsame Error-/Success-Schemas) sitzt in `app.py`. Klassische Datei-Auslieferungsrouten (`/tools/resume/<datei>` etc.) tauchen bewusst **nicht** in der Spec auf (`rule_filter` beschränkt sie auf `/api/*`).
 
@@ -278,7 +280,7 @@ cp .env.example .env   # Werte eintragen
 docker compose up --build
 ```
 
-Startet App, PostgreSQL, den React-Dev-Server und den TLS-Proxy (HAProxy, siehe [Bot-Schutz](#bot-schutz-des-ki-assistenten)) zusammen; DB-Daten in einem benannten Volume (`aiproject_postgres_data`), generierte PDFs unter `./data`. Die Oberfläche läuft unter **`https://localhost:8443`** (selbstsigniertes Zertifikat, beim ersten Start vom Service `certgen` nach `proxy/certs/` erzeugt — Browser-Warnung einmalig bestätigen); dort ist alles same-origin, der Proxy verteilt Flask-Pfade an die App und den Rest an Vite. `http://localhost:5173` funktioniert weiterhin (Vite leitet die Flask-Pfade dann selbst weiter, `VITE_DEV_API_PROXY`), allerdings ohne TLS-Fingerprint. `http://localhost:5003` liefert nur die JSON-API/Swagger-Doku.
+Startet App, PostgreSQL, den React-Dev-Server und den TLS-Proxy (HAProxy, siehe [Bot-Schutz](#bot-schutz-des-ki-assistenten)) zusammen; DB-Daten in einem benannten Volume (`stellenmarkt-su_aiproject_postgres_data` — Compose stellt den Projektnamen voran), generierte PDFs unter `./data`. Die Oberfläche läuft unter **`https://localhost:8444`** (selbstsigniertes Zertifikat, beim ersten Start vom Service `certgen` nach `proxy/certs/` erzeugt — Browser-Warnung einmalig bestätigen); dort ist alles same-origin, der Proxy verteilt Flask-Pfade an die App und den Rest an Vite. `http://localhost:5174` funktioniert weiterhin (Vite leitet die Flask-Pfade dann selbst weiter, `VITE_DEV_API_PROXY`), allerdings ohne TLS-Fingerprint. `http://localhost:5004` liefert nur die JSON-API/Swagger-Doku.
 
 `docker-compose.yml` lädt `.env` nur **einmalig beim Erstellen** des App-Containers. Änderungen werden erst nach `docker compose up -d app` (Neuerstellung) wirksam. Reine Python-Änderungen übernimmt dagegen der Flask-Debug-Reloader automatisch; Änderungen an `requirements.txt`/dem `Dockerfile` brauchen `docker compose build app`.
 

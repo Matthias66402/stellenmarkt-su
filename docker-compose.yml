@@ -1,7 +1,7 @@
 services:
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: aiproject_postgres
+    container_name: stellenmarkt_postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER}
@@ -19,7 +19,7 @@ services:
 
   app:
     build: .
-    container_name: aiproject_app
+    container_name: stellenmarkt_app
     restart: unless-stopped
     env_file:
       - .env
@@ -33,9 +33,9 @@ services:
       # Origin des React-PoC-Frontends - für CORS auf den /api/*-Routen. Über den
       # TLS-Proxy (Service "proxy") ist alles same-origin, CORS greift dann nur
       # noch beim direkten Aufruf des Vite-Ports.
-      FRONTEND_ORIGIN: https://localhost:8443
+      FRONTEND_ORIGIN: https://localhost:8444
     ports:
-      - "5003:5003"
+      - "5004:5003"
     volumes:
       # Erzeugte PDFs (Lebensläufe, Stellenangebote) landen so direkt im
       # lokalen data/-Ordner statt in der (bei Neustart verlorenen)
@@ -64,7 +64,7 @@ services:
 
   frontend:
     image: node:20-alpine
-    container_name: aiproject_frontend
+    container_name: stellenmarkt_frontend
     restart: unless-stopped
     working_dir: /app
     # PoC-Setup: Vite-Dev-Server direkt aus einem Node-Image, kein eigenes
@@ -74,14 +74,14 @@ services:
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
     environment:
       # Leer = relative Pfade (same-origin hinter dem TLS-Proxy). Beim direkten
-      # Aufruf von http://localhost:5173 leitet der Vite-Dev-Server die
+      # Aufruf von http://localhost:5174 leitet der Vite-Dev-Server die
       # Flask-Pfade selbst an die App weiter (VITE_DEV_API_PROXY, vite.config.js).
       VITE_API_BASE_URL: ""
       VITE_DEV_API_PROXY: http://app:5003
       # HMR-Websocket über den Proxy-Port statt 5173.
-      VITE_HMR_CLIENT_PORT: "8443"
+      VITE_HMR_CLIENT_PORT: "8444"
     ports:
-      - "5173:5173"
+      - "5174:5173"
     volumes:
       - ./frontend:/app
     depends_on:
@@ -91,7 +91,7 @@ services:
   # (proxy/certs/, nicht im Git). Beendet sich danach sofort.
   certgen:
     image: alpine:3.20
-    container_name: aiproject_certgen
+    container_name: stellenmarkt_certgen
     command: sh /proxy/gen-cert.sh
     volumes:
       - ./proxy/gen-cert.sh:/proxy/gen-cert.sh:ro
@@ -99,16 +99,16 @@ services:
 
   # TLS-Terminierung mit ClientHello-Fingerprint (Bot-Schutz des KI-Assistenten,
   # siehe proxy/haproxy.cfg und services/bot_signals.py). Einstiegspunkt für den
-  # Browser: https://localhost:8443. Im echten Betrieb nur diesen Port
+  # Browser: https://localhost:8444. Im echten Betrieb nur diesen Port
   # veröffentlichen - Anfragen direkt an 5003/5173 haben keinen TLS-Fingerprint.
   proxy:
     image: haproxy:3.0-alpine
-    container_name: aiproject_proxy
+    container_name: stellenmarkt_proxy
     restart: unless-stopped
     environment:
       PROXY_SHARED_SECRET: ${PROXY_SHARED_SECRET}
     ports:
-      - "8443:8443"
+      - "8444:8443"
     volumes:
       - ./proxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
       - ./proxy/certs:/certs:ro

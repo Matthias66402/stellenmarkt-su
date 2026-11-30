@@ -1,7 +1,7 @@
-# Erstellt einen pg_dump-Backup der laufenden Postgres-Datenbank (aiproject_postgres).
+# Erstellt einen pg_dump-Backup der laufenden Postgres-Datenbank (stellenmarkt_postgres).
 #
 # Aufruf:      .\backup_db.ps1
-# Restore:     Get-Content backups\aiproject_20260910_083000.sql -Raw | docker exec -i aiproject_postgres sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
+# Restore:     Get-Content backups\stellenmarkt_20260910_083000.sql -Raw | docker exec -i stellenmarkt_postgres sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
 #
 # Empfehlung: regelmässig laufen lassen (z.B. per Windows Task Scheduler taeglich),
 # damit ein Datenverlust durch Docker/WSL2-Resets, "down -v" o.ae. nicht die
@@ -9,10 +9,10 @@
 
 $ErrorActionPreference = "Stop"
 
-$container = "aiproject_postgres"
+$container = "stellenmarkt_postgres"
 $backupDir = Join-Path $PSScriptRoot "backups"
 $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
-$backupFile = Join-Path $backupDir "aiproject_$timestamp.sql"
+$backupFile = Join-Path $backupDir "stellenmarkt_$timestamp.sql"
 $keepLast = 14
 
 $running = docker ps --filter "name=^$container`$" --format "{{.Names}}"
@@ -35,7 +35,7 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding $false
 Write-Host "Backup erstellt: $backupFile"
 
 # Nur die letzten $keepLast Backups behalten
-Get-ChildItem $backupDir -Filter "aiproject_*.sql" |
+Get-ChildItem $backupDir -Filter "stellenmarkt_*.sql" |
     Sort-Object LastWriteTime -Descending |
     Select-Object -Skip $keepLast |
     Remove-Item -Force
