@@ -17,7 +17,7 @@ import db
 load_dotenv()
 
 LABELS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "eval", "matching_labels.json")
-THRESHOLDS = [0.60, 0.65, 0.70, 0.71, 0.72, 0.75, 0.78, 0.80, 0.85]
+THRESHOLDS = [0.60, 0.65, 0.70, 0.71, 0.72, 0.73, 0.75, 0.78, 0.80, 0.85]
 
 
 def load_pairs():

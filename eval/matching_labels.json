@@ -1,5 +1,5 @@
 {
-    "_info": "Fachliche Einordnung der Testdaten für eval_matching.py (Stand 2026-10-09). Paare aus Stelle und Lebenslauf mit gleichem Fachgebiet gelten als passend, Kombinationen aus 'partial' als teilweise passend (fließen nicht in die Bewertung ein), alle übrigen als unpassend. Neue Testdaten: IDs hier ergänzen.",
+    "_info": "Fachliche Einordnung der Testdaten für eval_matching.py (Stand 2026-11-30). Paare aus Stelle und Lebenslauf mit gleichem Fachgebiet gelten als passend, Kombinationen aus 'partial' als teilweise passend (fließen nicht in die Bewertung ein), alle übrigen als unpassend. Neue Testdaten: IDs hier ergänzen.",
     "jobs": {
         "1": "umwelt",
         "2": "buchhaltung",
@@ -16,7 +16,13 @@
         "15": "wissenschaft",
         "16": "wissenschaft",
         "17": "umwelt",
-        "18": "it"
+        "18": "it",
+        "19": "it",
+        "20": "it",
+        "21": "ki",
+        "22": "ki",
+        "23": "it",
+        "24": "it"
     },
     "resumes": {
         "2": "hr",
@@ -33,7 +39,13 @@
         "17": "it-chemikalien",
         "18": "it-chemikalien",
         "19": "wasser",
-        "21": "recht"
+        "21": "recht",
+        "22": "umwelt",
+        "24": "hr",
+        "28": "it",
+        "29": "it",
+        "30": "buero",
+        "31": "it"
     },
     "partial": [
         ["it", "it-chemikalien"],
@@ -49,6 +61,10 @@
         ["wissenschaft", "hr"],
         ["wissenschaft", "recht"],
         ["wissenschaft", "wasser"],
-        ["wissenschaft", "it-chemikalien"]
+        ["wissenschaft", "it-chemikalien"],
+        ["ki", "it"],
+        ["wissenschaft", "umwelt"],
+        ["buchhaltung", "buero"],
+        ["verwaltung", "buero"]
     ]
 }

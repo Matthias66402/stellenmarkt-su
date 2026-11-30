@@ -10,12 +10,13 @@ Base = declarative_base()
 # Anzeige - ohne Schwellwert würden bei fehlenden echten Treffern trotzdem die
 # "am wenigsten unpassenden" Ergebnisse als Match erscheinen. Kalibriert auf
 # die Embeddings der Matching-Profile (services/match_profile_service.py, Stand
-# 2026-10-09, 240 Paare): fachlich passende Paare liegen meist bei 0.75-0.88,
-# unpassende bei 0.51-0.70 (Median 0.61). 0.71 = knapp über dem höchsten
-# unpassenden Paar (Empfehlung von eval_matching.py). Das gemeinsame
+# 2026-11-30, 462 Paare): fachlich passende Paare liegen meist bei 0.75-0.88
+# (Median 0.81), unpassende bei 0.48-0.72 (Median 0.61). 0.73 = knapp über dem
+# höchsten unpassenden Paar (Empfehlung von eval_matching.py; vorher 0.71, bis
+# neue Testdaten unpassende Treffer bei 0.71-0.724 zeigten). Das gemeinsame
 # Profil-Format hebt alle Werte gegenüber Rohtext-Embeddings an - nach
 # Änderungen am Profil-Prompt daher mit eval_matching.py neu prüfen.
-MIN_MATCH_SIMILARITY = 0.71
+MIN_MATCH_SIMILARITY = 0.73
 
 # Engine/Sessionmaker erst bei der ersten tatsächlichen Nutzung aufbauen
 # (nicht beim Modul-Import) - so wie zuvor db.get_connection(): os.environ

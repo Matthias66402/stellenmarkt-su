@@ -122,7 +122,7 @@ Sprachen: …
 
 Namen, Kontaktdaten, Orte, Hobbys, Firmenbeschreibungen, Benefits u.ä. lässt das Profil bewusst weg. Sie würden das Embedding sonst verwässern. Zeilen ohne Angabe fallen ganz weg, da Füllzeilen wie „keine Angabe“ unpassende Profile einander ähnlicher machen. Schlägt die Profil-Erzeugung fehl, bleibt der Eintrag ohne Embedding (kein Rückfall auf Rohtext, der nicht vergleichbar wäre), bis `backfill_embeddings.py` ihn nachholt. Beim Bearbeiten einer Stelle wird das Profil nur neu erzeugt, wenn sich Position oder Beschreibung geändert haben oder das Profil von einem älteren Prompt-Stand stammt.
 
-Ergebnis auf den Testdaten (240 Paare): Fachlich passende Paare liegen jetzt bei 0,75–0,88, unpassende bei 0,52–0,70. Bei Rohtext-Embeddings überlappten beide Bereiche (passend ab 0,40, unpassend bis 0,60). Das gemeinsame Format hebt alle Werte an, deshalb liegt `MIN_MATCH_SIMILARITY` (`models/base.py`) jetzt bei **0,71**, knapp über dem höchsten unpassenden Paar. Nach Änderungen am Profil-Prompt alle Profile neu berechnen und den Schwellwert neu prüfen.
+Ergebnis auf den Testdaten (462 Paare, Stand 2026-11-30): Fachlich passende Paare liegen meist bei 0,75–0,88 (Median 0,81), unpassende bei 0,48–0,72 (Median 0,61). Bei Rohtext-Embeddings überlappten beide Bereiche (passend ab 0,40, unpassend bis 0,60). Das gemeinsame Format hebt alle Werte an, deshalb liegt `MIN_MATCH_SIMILARITY` (`models/base.py`) bei **0,73**, knapp über dem höchsten unpassenden Paar. Nach Änderungen am Profil-Prompt alle Profile neu berechnen und den Schwellwert neu prüfen.
 
 ### Harte Filter: Gültigkeit und Entfernung
 
@@ -153,7 +153,7 @@ docker compose exec app python backfill_embeddings.py [--all]
 docker compose exec app python eval_matching.py
 ```
 
-Stand 2026-10-09 bei 0,71: 27 von 31 passenden Paaren erkannt, kein unpassendes darüber. Bei 0,70 wären es 28 gewesen, aber auch ein unpassendes Paar (Personalmanager-Stelle ↔ Buchhalterin, 0,704).
+Stand 2026-11-30 bei 0,73: 50 von 60 passenden Paaren erkannt, kein unpassendes darüber. Mit den neu eingeordneten Testdaten (Stellen 19–24, Lebensläufe 22, 24, 28–31) lagen bei der vorherigen Schwelle 0,71 vier unpassende Paare darüber (0,713–0,724, z.B. Bürokauffrau ↔ Netzwerkadministrator, DevOps-Stelle ↔ Personalmanagerin), deshalb die Anhebung. Die 10 nicht erkannten passenden Paare betreffen alle die Stellen 5 (IT-Fachanwendungen) und 18 (Netzwerkadministrator) mit Softwareentwickler-Lebensläufen: Das grobe Fachgebiet `it` fasst IT-Betrieb und Softwareentwicklung zusammen (Stand 2026-10-09 bei 0,71: 27 von 31 erkannt).
 
 ### Begründung pro Treffer („Warum passt das?“)
 
