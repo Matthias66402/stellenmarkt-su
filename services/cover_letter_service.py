@@ -4,6 +4,7 @@ from datetime import date
 from embeddings import strip_html_to_text
 from services.ai_usage import log_token_usage
 from services.text_utils import LETTER_HTML_RULE, clean_ai_response, compact_whitespace
+from services.tracing import traced, update_observation
 
 _COVER_LETTER_SYSTEM_PROMPT = (
     "Du schreibst ein Motivationsschreiben (Anschreiben) für eine Bewerbung auf ein konkretes "
@@ -50,10 +51,13 @@ def _mark_letter_parts(html, today):
     return html
 
 
+@traced("draft-cover-letter", feature="cover-letter")
 def draft_cover_letter(openai_client, model, resume, job, customer):
     """Erzeugt ein Motivationsschreiben (HTML) aus resume für job, ohne es zu
     speichern; customer liefert die Empfängeranschrift. Lässt
     GroqAPIStatusError/OpenAIAPIStatusError zum Aufrufer durch."""
+    update_observation(input={"resume_id": resume["id"], "job_id": job["id"], "job_position": job["position"],
+                              "company": job["customer_name"]})
     address = ", ".join(filter(None, [
         " ".join(filter(None, [customer.get("street"), customer.get("street_number")])),
         " ".join(filter(None, [customer.get("zip"), customer.get("city")])),
@@ -77,4 +81,6 @@ def draft_cover_letter(openai_client, model, resume, job, customer):
         ],
     )
     log_token_usage("cover_letter", model, response)
-    return _mark_letter_parts(clean_ai_response(response.choices[0].message.content), today)
+    letter_html = _mark_letter_parts(clean_ai_response(response.choices[0].message.content), today)
+    update_observation(output=letter_html)
+    return letter_html

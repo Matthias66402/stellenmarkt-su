@@ -6,6 +6,7 @@ from embeddings import embed_text
 from services.ai_clients import openai_client, groq_client
 from services.ai_usage import log_token_usage
 from services.text_utils import strip_think_block
+from services.tracing import traced, update_observation
 
 # Verfügbare Zauberer (KI-Modelle). Key = Modell-ID, Value = Anzeigename.
 # Weitere Modelle können hier einfach ergänzt werden.
@@ -61,16 +62,24 @@ if groq_client is None:
 _QUESTION_MATCH_MIN_SIMILARITY = 0.3
 
 
-def _relevant_jobs_context(embedding, logger=None):
+@traced("retrieve-jobs", as_type="retriever")
+def _relevant_jobs_context(embedding, query=None, logger=None):
     """Sucht per Embedding-Ähnlichkeit (dieselbe pgvector-Suche wie beim
     Resume<->Job-Matching) die zur Frage passendsten, aktuell veröffentlichten
     Stellenangebote und formatiert sie als kurzen Kontext-Block für den
     Assistenten. Gibt None zurück, wenn kein Embedding vorliegt oder keine
     ausreichend ähnlichen Jobs existieren - der Assistent fällt dann auf sein
     Wissen über die Seitenstruktur zurück, statt Details zu erfinden."""
+    update_observation(input={"query": query, "top_k": 5, "min_similarity": _QUESTION_MATCH_MIN_SIMILARITY})
     if not embedding:
+        update_observation(output=[], level="WARNING", status_message="Kein Embedding der Frage")
         return None
     jobs = db.find_matching_jobs(embedding, top_k=5, min_similarity=_QUESTION_MATCH_MIN_SIMILARITY)
+    update_observation(output=[
+        {"job_id": job["id"], "position": job["position"], "customer": job["customer_name"],
+         "similarity": round(float(job["similarity"]), 3) if job.get("similarity") is not None else None}
+        for job in jobs
+    ])
     if not jobs:
         return None
     lines = []
@@ -84,13 +93,21 @@ def _relevant_jobs_context(embedding, logger=None):
     return "\n".join(lines)
 
 
-def _relevant_resumes_context(embedding, logger=None):
+@traced("retrieve-resumes", as_type="retriever")
+def _relevant_resumes_context(embedding, query=None, logger=None):
     """Analog zu _relevant_jobs_context, aber für Lebensläufe (find_matching_resumes):
     sucht die zur Frage passendsten Lebensläufe samt zugehöriger Nutzer. Gibt
     None zurück, wenn kein Embedding vorliegt oder nichts ausreichend ähnlich ist."""
+    update_observation(input={"query": query, "top_k": 5, "min_similarity": _QUESTION_MATCH_MIN_SIMILARITY})
     if not embedding:
+        update_observation(output=[], level="WARNING", status_message="Kein Embedding der Frage")
         return None
     resumes = db.find_matching_resumes(embedding, top_k=5, min_similarity=_QUESTION_MATCH_MIN_SIMILARITY)
+    update_observation(output=[
+        {"resume_id": resume["id"], "short_name": resume["short_name"],
+         "similarity": round(float(resume["similarity"]), 3) if resume.get("similarity") is not None else None}
+        for resume in resumes
+    ])
     if not resumes:
         return None
     lines = []
@@ -101,14 +118,17 @@ def _relevant_resumes_context(embedding, logger=None):
     return "\n".join(lines)
 
 
+@traced("answer-assistant-question", as_type="chain", feature="assistant")
 def ask_assistant(question, model_id, site_map, logger=None):
     """Stellt eine Frage an das gewählte KI-Modell, mit der aktuellen
     Seitenstruktur (site_map, siehe build_site_map() in app.py) sowie den zur
     Frage passendsten aktuellen Stellenangeboten (siehe _relevant_jobs_context)
     als Systemkontext. Gibt (answer, resolved_model_id) zurück - resolved_model_id
     weicht von model_id ab, wenn dieses unbekannt/nicht verfügbar war."""
+    update_observation(input={"question": question, "requested_model": model_id})
     if model_id not in AVAILABLE_MODELS:
         model_id = DEFAULT_MODEL
+    update_observation(metadata={"model": model_id})
 
     wizard_name = AVAILABE_MODEL_NAMES.get(model_id, "KI-Modelle")
     active_client = MODEL_CLIENTS.get(model_id, openai_client)
@@ -117,7 +137,7 @@ def ask_assistant(question, model_id, site_map, logger=None):
     # wiederverwenden, statt sie doppelt anzufragen.
     question_embedding = embed_text(openai_client, question, logger)
 
-    jobs_context = _relevant_jobs_context(question_embedding, logger)
+    jobs_context = _relevant_jobs_context(question_embedding, question, logger)
     jobs_section = (
         "\n\nZur Frage passende, veröffentlichte Stellenangebote (per Ähnlichkeitssuche):\n"
         f"{jobs_context}\n\n"
@@ -126,7 +146,7 @@ def ask_assistant(question, model_id, site_map, logger=None):
         if jobs_context else ""
     )
 
-    resumes_context = _relevant_resumes_context(question_embedding, logger)
+    resumes_context = _relevant_resumes_context(question_embedding, question, logger)
     resumes_section = (
         "\n\nPer Vektor-Ähnlichkeitssuche über den vollständigen Lebenslauftext (Werdegang, Fähigkeiten, "
         "Erfahrung) ermittelte, am besten zur Frage passende Personen, absteigend nach Relevanz:\n"
@@ -164,12 +184,19 @@ def ask_assistant(question, model_id, site_map, logger=None):
             **extra_args,
         )
         log_token_usage("assistant", model_id, response)
-        return strip_think_block(response.choices[0].message.content), model_id
+        answer = strip_think_block(response.choices[0].message.content)
+        update_observation(output=answer)
+        return answer, model_id
     except (GroqAPIStatusError, OpenAIAPIStatusError) as e:
         if e.status_code == 429:
             if logger:
                 logger.warning("API 429 details: %s", e.body)
-            return f"🧙 {wizard_name} ist müde und hat für heute keine Zaubersprüche mehr übrig. Bitte versuche es morgen erneut.", model_id
-        if logger:
-            logger.warning("API error %s: %s", e.status_code, e.body)
-        return f"🧙 {wizard_name}s Kristallkugel ist gerade getrübt. Bitte versuche es später noch einmal.", model_id
+            answer = f"🧙 {wizard_name} ist müde und hat für heute keine Zaubersprüche mehr übrig. Bitte versuche es morgen erneut."
+        else:
+            if logger:
+                logger.warning("API error %s: %s", e.status_code, e.body)
+            answer = f"🧙 {wizard_name}s Kristallkugel ist gerade getrübt. Bitte versuche es später noch einmal."
+        # Fehler wird abgefangen und als Ersatztext beantwortet - in Langfuse
+        # trotzdem als Fehler sichtbar machen.
+        update_observation(output=answer, level="ERROR", status_message=f"API-Fehler {e.status_code}")
+        return answer, model_id

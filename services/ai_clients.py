@@ -1,10 +1,14 @@
 import os
 
+# Zuerst den Langfuse-Client samt Masking konfigurieren (services/tracing.py),
+# erst danach den Wrapper importieren - der nutzt dann diese Instanz.
+import services.tracing  # noqa: F401
+
 # Langfuse-Drop-in für das OpenAI-SDK: jeder chat.completions-/embeddings-Aufruf
-# wird automatisch als Generation (Prompt, Antwort, Modell, Tokens, Kosten,
-# Latenz) an Langfuse gemeldet. Konfiguration über LANGFUSE_PUBLIC_KEY,
-# LANGFUSE_SECRET_KEY und LANGFUSE_BASE_URL aus der .env; fehlen die Keys,
-# verhält sich der Client wie das normale OpenAI-SDK (Tracing nur deaktiviert).
+# wird automatisch als Generation bzw. Embedding (Prompt, Antwort, Modell,
+# Tokens, Kosten, Latenz) an Langfuse gemeldet - innerhalb eines @traced-
+# Vorgangs als Kind seiner Observation. Fehlen die Langfuse-Keys, verhält sich
+# der Client wie das normale OpenAI-SDK (Tracing nur deaktiviert).
 from langfuse.openai import OpenAI
 
 openai_client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])

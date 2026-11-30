@@ -165,21 +165,35 @@ In den Trefferlisten („Passende Kandidat:innen“ auf `/jobs/<id>/edit`, „Pa
 
 ## KI-Logging mit Langfuse
 
-Alle KI-Aufrufe (Chat-Completions und Embeddings, OpenAI wie Groq) werden an [Langfuse](https://langfuse.com/) gemeldet: Prompt, Antwort, Modell, Token-Verbrauch, Kosten und Latenz. Dafür erzeugt `services/ai_clients.py` die Clients über den Langfuse-Drop-in `langfuse.openai.OpenAI` statt über das normale OpenAI-SDK. Groq läuft über dieselbe Klasse mit Groqs OpenAI-kompatiblem Endpunkt (`https://api.groq.com/openai/v1`), API-Fehler kommen deshalb auch dort als `openai.APIStatusError`.
+Alle KI-Vorgänge werden an [Langfuse](https://langfuse.com/) gemeldet (Python-SDK v5, `langfuse>=5.2,<6`). **Ein Trace = ein fachlicher Vorgang** (eine Frage an den Assistenten, ein Zuschneiden, ...), darunter die einzelnen Schritte mit Prompt, Antwort, Modell, Tokens, Kosten und Latenz.
 
-Jeder Aufruf trägt per `name=` einen festen Namen, nach dem sich in Langfuse unter „Tracing“ filtern lässt (dieselben Bezeichnungen wie im Token-Log von `services/ai_usage.py`):
+**Aufbau:**
+- `services/tracing.py` richtet den Langfuse-Client ein (inkl. Masking, s.u.) und stellt den Decorator `@traced(name, as_type=..., feature=...)` bereit. Er macht eine Service-Funktion zur Observation; ist sie die äußerste, wird sie Root-Observation eines neuen Traces. Argumente/Rückgabewerte werden **nicht** automatisch erfasst (OpenAI-Client, Logger, Embeddings ...) - die Funktion setzt Input/Output gezielt per `update_observation()`.
+- `services/ai_clients.py` importiert zuerst `services.tracing` und erzeugt dann die Clients über den Langfuse-Drop-in `langfuse.openai.OpenAI`. Jeder `chat.completions`-/`embeddings`-Aufruf wird dadurch automatisch zur Generation bzw. zum Embedding unter der aktuellen Observation. Groq läuft über dieselbe Klasse mit Groqs OpenAI-kompatiblem Endpunkt.
+- Trace-Attribute kommen aus der Flask-Session: `user_id`, Metadata `user_role`, ein Tag je Feature und beim Assistenten die Geräte-ID als `session_id` (alle Fragen eines Besuchers unter „Sessions“, auch ohne Login).
 
-| Name | Aufruf |
-|---|---|
-| `assistant` | KI-Assistent auf der Startseite |
-| `joboffer_extract` / `joboffer_generate` | Stellenangebot aus Upload zusammenfassen / per KI erzeugen |
-| `resume_generate` | Lebenslauf per KI erzeugen |
-| `resume_tailor` / `resume_tailor_check` | Lebenslauf auf eine Stelle zuschneiden / Entwurf prüfen |
-| `match_profile_job` / `match_profile_resume` | Matching-Profil einer Stelle bzw. eines Lebenslaufs erzeugen |
-| `match_explanation` | Begründung „Warum passt das?“ zu einem Treffer |
-| `embedding` / `embedding_batch` | Embedding für einen bzw. mehrere Texte |
+| Trace (Root) | Tag | Schritte darunter |
+|---|---|---|
+| `answer-assistant-question` (chain) | `assistant` | `embedding`, `retrieve-jobs` / `retrieve-resumes` (retriever), Generation `assistant` |
+| `tailor-resume-preview` (chain) | `resume` | Generation `resume_tailor`, `check-unsupported-claims` (evaluator) mit Generation `resume_tailor_check`, `build-match-profile` |
+| `save-tailored-resume`, `generate-resume` (chain), `upload-resume` | `resume` | `build-match-profile`, bei `generate-resume` vorher Generation `resume_generate` |
+| `draft-cover-letter` | `cover-letter` | Generation `cover_letter` |
+| `explain-match` | `matching` | Generation `match_explanation` (fehlt bei Cache-Treffer, Metadata `cached`) |
+| `build-match-profile` (chain) | `matching` | Generation `match_profile_job` / `match_profile_resume`, `embedding` - eigener Trace beim Anlegen/Bearbeiten einer Stelle und je Eintrag in `backfill_embeddings.py` |
+| `extract-joboffer-upload` | `job` | Generation `joboffer_extract` |
+| `generate-joboffer` (chain) | `job` | Generation `joboffer_generate`, `embedding` |
 
-Konfiguriert wird Langfuse über `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` und `LANGFUSE_BASE_URL` in der `.env` (siehe [Umgebungsvariablen](#umgebungsvariablen-env)). Fehlen die Keys, funktioniert die App unverändert, nur ohne Tracing. Langfuse sendet gepuffert im Hintergrund. Kurzlebige Skripte müssen vor dem Beenden `get_client().flush()` aufrufen (so wie `backfill_embeddings.py`), sonst gehen die letzten Traces verloren. Neue KI-Aufrufe sollten den Client aus `services/ai_clients.py` verwenden und einen eigenen `name=` setzen.
+Die Generation-Namen (`name=` am Aufruf) entsprechen denen im Token-Log von `services/ai_usage.py` und sollten stabil bleiben - Filter, Dashboards und Evaluatoren in Langfuse hängen daran. `build-match-profile` trägt die Prompt-Version (`PROFILE_VERSION`) als `version`, `explain-match` entsprechend `EXPLANATION_VERSION`.
+
+**Score:** `tailor-resume-preview` bekommt den Score `unsupported_claims` (Anzahl der vom Prüfschritt gefundenen unbelegten Angaben, 0 = alles belegt; die Angaben selbst im Kommentar). Damit lässt sich in Langfuse verfolgen, wie oft das Zuschneiden etwas erfindet.
+
+**Fehler:** Exceptions markieren die Observation automatisch als `ERROR`. Abgefangene API-Fehler, bei denen der Nutzer einen Ersatztext bekommt (Assistent), sowie fehlgeschlagene Matching-Profile werden explizit als `ERROR`/`WARNING` vermerkt - in Langfuse nach Level filterbar.
+
+**Masking:** E-Mail-Adressen und Telefonnummern werden vor dem Versand durch `<E-MAIL>` bzw. `<TELEFON>` ersetzt (`mask_otel_spans` in `services/tracing.py`, greift auch auf die Prompts/Antworten des OpenAI-Wrappers). Namen und Anschriften bleiben bewusst erhalten - sie sind Teil dessen, was das Modell sieht und übernehmen soll.
+
+**Konfiguration** (`.env`): `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`, optional `LANGFUSE_TRACING_ENVIRONMENT` (im Docker-Compose-Setup voreingestellt auf `development`, damit lokale Tests sich vom Betrieb trennen lassen) und `LANGFUSE_RELEASE`. Fehlen die Keys, funktioniert die App unverändert, nur ohne Tracing. Langfuse sendet gepuffert im Hintergrund; kurzlebige Skripte müssen vor dem Beenden `get_client().flush()` aufrufen (wie `backfill_embeddings.py`).
+
+**Neue KI-Aufrufe:** Client aus `services/ai_clients.py` verwenden, einen eigenen `name=` setzen und die aufrufende Service-Funktion mit `@traced(...)` versehen (verb-first, kebab-case, z.B. `summarize-resume`), Input/Output per `update_observation()` auf das Wesentliche beschränken.
 
 ## Datei-Uploads
 
@@ -214,7 +228,7 @@ api/                       JSON-API fürs React-Frontend, inkl. YAML-Docstrings 
   assistant.py                /api/assistant(/ask) für die Startseite
 db/                        DB-Verbindung & Schema, von außen per `import db` genutzt (inkl. plz_geo_de.csv: PLZ-Koordinaten für die Entfernungssuche)
 models/                    SQLAlchemy-ORM-Modelle + CRUD je Tabelle (user/customer/job/resume/match_explanation, base.py mit Engine/Session; job/customer/resume mit "deleted"-Flag statt Hard-Delete)
-services/                  Von app.py und api/ gemeinsam genutzte Logik
+services/                  Von app.py und api/ gemeinsam genutzte Logik (tracing.py: Langfuse-Setup + @traced)
   assistant_service.py        KI-Assistent-Logik (`ask_assistant()`)
   auth_service.py              Login-Session befüllen (`log_in_user()`)
   permissions.py                Rollen-/Berechtigungslogik
@@ -233,6 +247,7 @@ document_extraction.py     Textextraktion aus PDF/.docx/.odt-Uploads
 backfill_embeddings.py     Matching-Profile + Embeddings nachrechnen (fehlende/veraltete, --all für alle)
 eval_matching.py           Matching-Qualität gegen eval/matching_labels.json auswerten
 migrate_mysql_to_postgres.py  Einmaliges Migrationsskript MySQL → PostgreSQL
+backup_db.ps1              DB-Backup per pg_dump nach backups/ (siehe Datenbank-Backup)
 static/                    style.css (von React genutzt), lokales Font Awesome, Logo (static/pics/)
 data/                      Generierte/hochgeladene Dateien, von Git ausgeschlossen, per Bind-Mount persistent (./data)
 Dockerfile                 Python-3.14-slim-Image für die App
@@ -311,6 +326,31 @@ Es gibt bewusst keinen automatischen Bootstrap-Admin: Jede Registrierung über `
    ```
 
    `<DB_USER>`/`<DB_NAME>` wie in der eigenen `.env` (siehe Tabelle oben). Die Rolle landet beim Login einmalig in der Flask-Session (`log_in_user()` in `services/auth_service.py`) und wird danach nicht live nachgeladen — ein bereits eingeloggter Nutzer muss sich also nach dem Rollenwechsel einmal ab- und wieder anmelden, damit die neue Rolle (und damit Zugriff auf Nutzerverwaltung, Tools etc.) wirksam wird.
+
+### Datenbank-Backup
+
+`backup_db.ps1` sichert die Datenbank des laufenden Containers `stellenmarkt_postgres` per `pg_dump` nach `backups/stellenmarkt_<yyyyMMdd_HHmmss>.sql` (von Git ausgeschlossen) und behält die letzten 14 Backups. Manuell: `.\backup_db.ps1`.
+
+Der Dump wird im Container geschrieben und per `docker cp` byte-genau geholt. Die Ausgabe von `docker exec` darf **nicht** durch PowerShell laufen: Windows PowerShell 5.1 dekodiert sie mit der Konsolen-Codepage (z.B. 850) und macht aus Umlauten Mojibake (`ö` → `├Â`). Aus demselben Grund beim Restore nicht `Get-Content … | docker exec` verwenden:
+
+```powershell
+docker cp backups\stellenmarkt_<Zeitstempel>.sql stellenmarkt_postgres:/tmp/restore.sql
+docker exec stellenmarkt_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/restore.sql'
+```
+
+Für einen Restore in eine bereits initialisierte DB vorher das Schema leeren (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`) und danach `docker compose restart app`, damit `db_init` fehlende Migrationen nachzieht. Unter Windows PowerShell 5.1 zerlegt die Argumentübergabe an `docker exec` dabei verschachtelte Anführungszeichen — solche Befehle besser in Git Bash ausführen.
+
+**Automatisch** läuft das Backup über die Windows-Aufgabe **„stellenmarkt-su DB Backup“**: täglich 17:05, verpasste Termine werden nachgeholt, Ausgabe nach `backups/task_log.txt`. Sie greift nur, wenn `stellenmarkt_postgres` zu dem Zeitpunkt läuft — sonst steht „Container … laeuft nicht“ im Log und es entsteht kein Backup. Anlegen auf einem neuen Rechner (PowerShell, im Projektordner):
+
+```powershell
+$proj = (Get-Location).Path
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -Command `"& '$proj\backup_db.ps1' *>> '$proj\backups\task_log.txt'`""
+$trigger = New-ScheduledTaskTrigger -Daily -At '17:05'
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+Register-ScheduledTask -TaskName 'stellenmarkt-su DB Backup' -Action $action -Trigger $trigger -Settings $settings
+```
+
+Testlauf: `Start-ScheduledTask -TaskName 'stellenmarkt-su DB Backup'`, Ergebnis in `backups/task_log.txt`.
 
 ## Frontend (React)
 

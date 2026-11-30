@@ -9,16 +9,20 @@ from embeddings import embed_text, strip_html_to_text
 from services.ai_usage import log_token_usage
 from services.pdf_service import write_html_as_pdf
 from services.text_utils import SIMPLE_HTML_RULE, clean_ai_response, compact_whitespace
+from services.tracing import traced, update_observation
 
 JOBOFFER_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "joboffers")
 
 
-def extract_joboffer_from_text(openai_client, model, document_text):
+@traced("extract-joboffer-upload", feature="job")
+def extract_joboffer_from_text(openai_client, model, document_text, filename=None):
     """Lässt die KI den Text eines hochgeladenen Stellenangebot-Dokuments zusammenfassen
     und, falls eindeutig erkennbar, Position/PLZ/Stadt sowie den Gültigkeitszeitraum
     (valid_from/valid_until) extrahieren. Gibt das geparste JSON-Dict zurück, die
     Datumsfelder bereits geprüft als YYYY-MM-DD oder "". Lässt GroqAPIStatusError/OpenAIAPIStatusError sowie
     json.JSONDecodeError/ValueError (bei unerwartetem Antwortformat) zum Aufrufer durch."""
+    update_observation(input={"filename": filename, "extracted_chars": len(document_text),
+                              "text_start": compact_whitespace(document_text)[:300]})
     response = openai_client.chat.completions.create(
         model=model,
         name="joboffer_extract",  # Name der Generation in Langfuse
@@ -50,6 +54,7 @@ def extract_joboffer_from_text(openai_client, model, document_text):
         data[field] = _iso_date_or_empty(data.get(field))
     if data["valid_from"] and data["valid_until"] and data["valid_from"] > data["valid_until"]:
         data["valid_from"] = ""
+    update_observation(output=data)
     return data
 
 
@@ -61,6 +66,7 @@ def _iso_date_or_empty(value):
         return ""
 
 
+@traced("generate-joboffer", as_type="chain", feature="job")
 def generate_joboffer(openai_client, model, customer_id, spec, logger=None):
     """Erzeugt per LLM ein Stellenangebot für customer_id (oder einen frei erfundenen
     Dummy-Anbieter, falls customer_id nicht existiert) auf Basis von spec, legt dafür
@@ -68,6 +74,7 @@ def generate_joboffer(openai_client, model, customer_id, spec, logger=None):
     PDFs zurück. Lässt GroqAPIStatusError/OpenAIAPIStatusError sowie
     json.JSONDecodeError/ValueError (bei unerwartetem Antwortformat oder fehlendem
     position/content-Feld) zum Aufrufer durch."""
+    update_observation(input={"customer_id": customer_id, "spec": spec})
     selected_customer = db.get_customer(customer_id)
     if selected_customer:
         company_block = (
@@ -132,5 +139,5 @@ def generate_joboffer(openai_client, model, customer_id, spec, logger=None):
     file_url = url_for('view_joboffer', filename=filename)
     embedding = embed_text(openai_client, f"{position}\n\n{strip_html_to_text(joboffer_text)}", logger)
     db.create_job(position, joboffer_text, valid_from, valid_until, customer_id, file_url, zip_code, city, embedding=embedding)
-
+    update_observation(output={"position": position, "zip": zip_code, "city": city, "document_link": file_url})
     return file_url

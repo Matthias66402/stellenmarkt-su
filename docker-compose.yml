@@ -30,6 +30,11 @@ services:
       DB_PORT: 5432
       # Dev-Setup: Flask-Reloader + Debugger an (app.py). Für den Betrieb weglassen.
       FLASK_DEBUG: "1"
+      # Langfuse-Traces dieses Setups als "development" markieren (überschreibbar
+      # per LANGFUSE_TRACING_ENVIRONMENT in der .env).
+      LANGFUSE_TRACING_ENVIRONMENT: ${LANGFUSE_TRACING_ENVIRONMENT:-development}
+      # Name des Dienstes in den OpenTelemetry-Ressourcenattributen der Traces.
+      OTEL_SERVICE_NAME: stellenmarkt-su
       # Origin des React-PoC-Frontends - für CORS auf den /api/*-Routen. Über den
       # TLS-Proxy (Service "proxy") ist alles same-origin, CORS greift dann nur
       # noch beim direkten Aufruf des Vite-Ports.

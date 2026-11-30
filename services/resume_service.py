@@ -10,14 +10,17 @@ from services.ai_usage import log_token_usage
 from services.match_profile_service import profile_and_embed
 from services.pdf_service import write_html_as_pdf
 from services.text_utils import DOCUMENT_HTML_RULE, clean_ai_response
+from services.tracing import traced, update_observation
 
 RESUME_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "resumes")
 
 
+@traced("generate-resume", as_type="chain", feature="resume")
 def generate_resume_document(openai_client, model, user_id, spec, logger=None):
     """Erzeugt per LLM einen Lebenslauf-PDF für user_id auf Basis von spec, speichert
     ihn (inkl. Embedding) als neuen Eintrag in resumes und gibt dessen id zurück.
     Lässt GroqAPIStatusError/OpenAIAPIStatusError zum Aufrufer durch."""
+    update_observation(input={"for_user_id": user_id, "spec": spec})
     selected_user = db.get_user(user_id)
     if selected_user and selected_user.get("zip") and selected_user.get("city"):
         system_content = (
@@ -71,16 +74,21 @@ def generate_resume_document(openai_client, model, user_id, spec, logger=None):
     write_html_as_pdf(resume_text, os.path.join(RESUME_DIR, filename))
     file_url = url_for('view_resume', filename=filename)
     match_fields = profile_and_embed(openai_client, "resume", strip_html_to_text(resume_text), logger)
-    return db.create_resume(resume_text, file_url, user_id, **match_fields)
+    resume_id = db.create_resume(resume_text, file_url, user_id, **match_fields)
+    update_observation(output={"resume_id": resume_id, "document_link": file_url})
+    return resume_id
 
 
+@traced("upload-resume", feature="resume")
 def create_resume_from_upload(openai_client, user_id, uploaded_file, logger=None):
     """Liest eine hochgeladene Lebenslauf-Datei (PDF/.docx/.odt) aus, speichert sie
     unverändert samt Embedding auf Basis des ausgelesenen Texts als neuen Eintrag in
     resumes und gibt dessen id zurück. Gibt None zurück, wenn sich kein Text
     extrahieren ließ (z.B. gescanntes PDF ohne Textebene)."""
     resume_text = extract_document_text(uploaded_file.filename, uploaded_file.stream).strip()
+    update_observation(input={"filename": uploaded_file.filename, "extracted_chars": len(resume_text)})
     if not resume_text:
+        update_observation(level="WARNING", status_message="Kein Text extrahierbar")
         return None
 
     ext = os.path.splitext(uploaded_file.filename)[1].lower()
@@ -90,4 +98,6 @@ def create_resume_from_upload(openai_client, user_id, uploaded_file, logger=None
     uploaded_file.save(os.path.join(RESUME_DIR, filename))
     file_url = url_for('view_resume', filename=filename)
     match_fields = profile_and_embed(openai_client, "resume", strip_html_to_text(resume_text), logger)
-    return db.create_resume(resume_text, file_url, user_id, **match_fields)
+    resume_id = db.create_resume(resume_text, file_url, user_id, **match_fields)
+    update_observation(output={"resume_id": resume_id, "document_link": file_url})
+    return resume_id

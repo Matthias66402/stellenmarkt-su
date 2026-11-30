@@ -5,6 +5,7 @@ import db
 from services.ai_usage import log_token_usage
 from services.match_profile_service import PROFILE_MODEL
 from services.text_utils import clean_ai_response
+from services.tracing import traced, update_observation
 
 # Version des Begründungs-Prompts - fließt in profiles_hash ein, eine Erhöhung
 # macht also alle zwischengespeicherten Begründungen ungültig.
@@ -46,6 +47,7 @@ def _as_list(value):
     return [str(item).strip() for item in value if str(item).strip()][:_MAX_ITEMS]
 
 
+@traced("explain-match", feature="matching")
 def explain_match(openai_client, job, resume):
     """Begründung, warum resume zu job passt: {"summary", "matches", "gaps",
     "cached"}. Grundlage sind nur die beiden Matching-Profile (kurz, daher
@@ -54,9 +56,13 @@ def explain_match(openai_client, job, resume):
     dass beide Einträge ein match_profile haben. Lässt
     GroqAPIStatusError/OpenAIAPIStatusError sowie json.JSONDecodeError/ValueError
     (unerwartetes Antwortformat) zum Aufrufer durch."""
+    update_observation(input={"job_id": job["id"], "job_position": job.get("position"), "resume_id": resume["id"]},
+                       version=str(EXPLANATION_VERSION))
     profiles_hash = _profiles_hash(job, resume)
     cached = db.get_match_explanation(job["id"], resume["id"])
     if cached and cached["profiles_hash"] == profiles_hash:
+        update_observation(output={"summary": cached["summary"], "matches": cached["matches"], "gaps": cached["gaps"]},
+                           metadata={"cached": True})
         return {"summary": cached["summary"], "matches": cached["matches"], "gaps": cached["gaps"], "cached": True}
 
     response = openai_client.chat.completions.create(
@@ -79,4 +85,5 @@ def explain_match(openai_client, job, resume):
         raise ValueError("Begründung ohne summary")
     matches, gaps = _as_list(data.get("matches")), _as_list(data.get("gaps"))
     db.save_match_explanation(job["id"], resume["id"], profiles_hash, summary, matches, gaps)
+    update_observation(output={"summary": summary, "matches": matches, "gaps": gaps}, metadata={"cached": False})
     return {"summary": summary, "matches": matches, "gaps": gaps, "cached": False}

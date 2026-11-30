@@ -195,7 +195,8 @@ def extract_job_upload():
         return jsonify(error="In der Datei konnte kein Text gefunden werden."), 400
 
     try:
-        data = joboffer_service.extract_joboffer_from_text(openai_client, DEFAULT_MODEL, document_text)
+        data = joboffer_service.extract_joboffer_from_text(openai_client, DEFAULT_MODEL, document_text,
+                                                           filename=uploaded_file.filename)
     except (GroqAPIStatusError, OpenAIAPIStatusError) as e:
         app.logger.warning("API error %s: %s", e.status_code, e.body)
         return jsonify(error="Die Datei konnte gerade nicht verarbeitet werden. Bitte später erneut versuchen."), 502

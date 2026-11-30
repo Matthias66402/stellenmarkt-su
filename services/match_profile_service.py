@@ -2,6 +2,7 @@ from openai import APIError as OpenAIAPIError
 
 from embeddings import embed_text, strip_html_to_text
 from services.ai_usage import log_token_usage
+from services.tracing import traced, update_observation
 
 # Modell für die Profil-Erzeugung - bewusst fest statt des im Assistenten
 # wählbaren Modells: Profile aller Jobs und Lebensläufe sollen einheitlich
@@ -69,11 +70,13 @@ def build_match_profile(openai_client, kind, text, logger=None):
     except OpenAIAPIError as e:
         if logger:
             logger.warning("Matching-Profil-API-Fehler: %s", e)
+        update_observation(level="ERROR", status_message=f"Matching-Profil-API-Fehler: {e}")
         return None
     log_token_usage(f"match_profile_{kind}", PROFILE_MODEL, response)
     return (response.choices[0].message.content or "").strip() or None
 
 
+@traced("build-match-profile", as_type="chain", feature="matching")
 def profile_and_embed(openai_client, kind, text, logger=None):
     """Erzeugt das Matching-Profil zu text und dessen Embedding - Grundlage
     für alles Matching zwischen Lebensläufen und Stellenangeboten. Gibt die
@@ -83,11 +86,17 @@ def profile_and_embed(openai_client, kind, text, logger=None):
     Rückfall auf ein Embedding des Rohtexts, das mit den Profil-Embeddings
     nicht vergleichbar wäre). backfill_embeddings.py holt fehlende Profile
     später nach."""
+    # version = Stand des Profil-Prompts: Traces vor/nach einer Prompt-Änderung
+    # lassen sich in Langfuse danach filtern und vergleichen.
+    update_observation(input={"kind": kind, "text": text}, version=str(PROFILE_VERSION))
     empty = {"match_profile": None, "match_profile_version": None, "embedding": None}
     profile = build_match_profile(openai_client, kind, text, logger)
     if profile is None:
+        update_observation(output=None, level="WARNING", status_message="Kein Matching-Profil erzeugt")
         return empty
     embedding = embed_text(openai_client, profile, logger)
     if embedding is None:
+        update_observation(output=profile, level="WARNING", status_message="Kein Embedding erzeugt")
         return empty
+    update_observation(output=profile)
     return {"match_profile": profile, "match_profile_version": PROFILE_VERSION, "embedding": embedding}
