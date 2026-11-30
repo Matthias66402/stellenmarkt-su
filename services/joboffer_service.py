@@ -5,8 +5,8 @@ from datetime import date, datetime, timedelta
 from flask import url_for
 
 import db
-from embeddings import embed_text, strip_html_to_text
 from services.ai_usage import log_token_usage
+from services.match_profile_service import job_profile_input, profile_and_embed
 from services.pdf_service import write_html_as_pdf
 from services.text_utils import SIMPLE_HTML_RULE, clean_ai_response, compact_whitespace
 from services.tracing import traced, update_observation
@@ -137,7 +137,11 @@ def generate_joboffer(openai_client, model, customer_id, spec, logger=None):
     filename = f"stellenangebot_{datetime.now():%Y%m%d_%H%M%S}.pdf"
     write_html_as_pdf(joboffer_text, os.path.join(JOBOFFER_DIR, filename))
     file_url = url_for('view_joboffer', filename=filename)
-    embedding = embed_text(openai_client, f"{position}\n\n{strip_html_to_text(joboffer_text)}", logger)
-    db.create_job(position, joboffer_text, valid_from, valid_until, customer_id, file_url, zip_code, city, embedding=embedding)
+    # Wie beim manuellen Anlegen (POST /api/jobs): Embedding über das Matching-
+    # Profil statt über den Rohtext, sonst wäre die Stelle mit den Profil-
+    # Embeddings der Lebensläufe nicht vergleichbar.
+    match_fields = profile_and_embed(openai_client, "job", job_profile_input(position, joboffer_text), logger)
+    db.create_job(position, joboffer_text, valid_from, valid_until, customer_id, file_url, zip_code, city,
+                  **match_fields)
     update_observation(output={"position": position, "zip": zip_code, "city": city, "document_link": file_url})
     return file_url
