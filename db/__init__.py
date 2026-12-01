@@ -4,6 +4,7 @@ from models import (
     DEFAULT_ROLE,
     MIN_MATCH_SIMILARITY,
     list_users,
+    list_user_names,
     get_user,
     get_user_by_email,
     create_user,

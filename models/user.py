@@ -31,6 +31,13 @@ def list_users():
         return [to_dict(u) for u in users]
 
 
+def list_user_names():
+    """(first_name, last_name) aller Nutzer - Ersetzungsliste für die Maskierung
+    personenbezogener Daten (services/pii_masking.py)."""
+    with get_session() as session:
+        return [tuple(row) for row in session.execute(select(User.first_name, User.last_name)).all()]
+
+
 def get_user(user_id):
     with get_session() as session:
         return to_dict(session.get(User, user_id))

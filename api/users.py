@@ -4,6 +4,7 @@ from werkzeug.security import generate_password_hash
 import db
 from db import DEFAULT_ROLE, ROLES
 from services.permissions import job_management_permission, user_read_permission
+from services.pii_masking import invalidate_known_names
 
 users_api = Blueprint("users_api", __name__, url_prefix="/api/users")
 
@@ -131,6 +132,7 @@ def create_user():
         return jsonify(error="Bitte alle Pflichtfelder ausfüllen."), 400
 
     db.create_user(first_name, last_name, short_name, email, generate_password_hash(password), role, zip_code, city, customer_id)
+    invalidate_known_names()
     return jsonify(success=True), 201
 
 
@@ -306,6 +308,7 @@ def update_user(user_id):
         return jsonify(error="Diese E-Mail-Adresse ist bereits registriert."), 400
 
     db.update_user(user_id, first_name, last_name, short_name, email, role, password_hash, zip_code, city, customer_id)
+    invalidate_known_names()
     # Kurzname/Rolle stecken auch in der Session (Anzeige im Konto-Menü).
     session["user_short_name"] = short_name
     session["user_role"] = role

@@ -13,6 +13,7 @@ import db
 from document_extraction import extract_document_text, ALLOWED_DOCUMENT_UPLOAD_EXTENSIONS
 from services import resume_service, joboffer_service
 from services.ai_clients import openai_client
+from services.pii_masking import install_log_masking
 from services.assistant_service import DEFAULT_MODEL
 from services.permissions import job_management_permission
 from api.auth import auth_api
@@ -24,6 +25,10 @@ from api.tools import tools_api
 from api.resumes import resumes_api
 
 load_dotenv()
+
+# Personenbezogene Daten (Namen, Anschriften, E-Mail, Telefon, IPs ...) in allen
+# Log-Zeilen maskieren, auch in den werkzeug-Access-Logs - siehe services/pii_masking.py.
+install_log_masking()
 
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]

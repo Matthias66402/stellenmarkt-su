@@ -189,7 +189,26 @@ Die Generation-Namen (`name=` am Aufruf) entsprechen denen im Token-Log von `ser
 
 **Fehler:** Exceptions markieren die Observation automatisch als `ERROR`. Abgefangene API-Fehler, bei denen der Nutzer einen Ersatztext bekommt (Assistent), sowie fehlgeschlagene Matching-Profile werden explizit als `ERROR`/`WARNING` vermerkt - in Langfuse nach Level filterbar.
 
-**Masking:** E-Mail-Adressen und Telefonnummern werden vor dem Versand durch `<E-MAIL>` bzw. `<TELEFON>` ersetzt (`mask_otel_spans` in `services/tracing.py`, greift auch auf die Prompts/Antworten des OpenAI-Wrappers). Namen und Anschriften bleiben bewusst erhalten - sie sind Teil dessen, was das Modell sieht und übernehmen soll.
+**Masking:** Personenbezogene Daten werden vor dem Versand an Langfuse ersetzt (`mask_otel_spans` in `services/tracing.py`, greift auch auf die Prompts/Antworten des OpenAI-Wrappers; Regeln in `services/pii_masking.py`), siehe [Datenschutz: Maskierung personenbezogener Daten](#datenschutz-maskierung-personenbezogener-daten).
+
+## Datenschutz: Maskierung personenbezogener Daten
+
+`services/pii_masking.py` maskiert alles, was die App selbst protokolliert: Span-Attribute vor dem Export an Langfuse, den Kommentar von Scores sowie jede Log-Zeile (globale `LogRecordFactory`, eingerichtet in `app.py` per `install_log_masking()` - gilt auch für werkzeug-Access-Logs).
+
+| Daten | Ersetzung | Erkennung |
+|---|---|---|
+| Namen registrierter Nutzer | `<NAME>` | Ersetzungsliste aus `users` ("Vorname Nachname", "Nachname, Vorname", Nachname allein ab 3 Zeichen), Cache 5 min, sofort erneuert nach Anlegen/Ändern eines Nutzers |
+| Straße + Hausnummer (samt direkt folgender PLZ/Ort) | `<ADRESSE>` | Regex |
+| Geburtsdatum mit Kennzeichnung (`geb.`, `Geburtsdatum:` ...) | `<GEBURTSDATUM>` | Regex |
+| E-Mail, Telefon, IBAN | `<E-MAIL>`, `<TELEFON>`, `<IBAN>` | Regex |
+| Öffentliche IP-Adressen | IPv4 letztes Oktett `0`, IPv6 `/48` | Regex + `ipaddress` |
+
+Bewusst **nicht** maskiert:
+- Die KI-Anbieter (OpenAI/Groq) bekommen weiterhin den Klartext, da Anschreiben und Lebensläufe den echten Namen und die Anschrift brauchen.
+- Unverändert bleiben auch die DB-Inhalte, darunter die IPs in `assistant_requests`.
+- Ebenfalls erhalten bleiben `short_name` (Pseudonym), Firmennamen, Stellenorte ("12345 Berlin" ohne Straße davor), Daten im Werdegang und interne IPs (Docker-Netz, Loopback).
+
+**Grenze:** Namen, die nicht in `users` stehen, werden nicht erkannt, etwa Ansprechpartner in Stellenanzeigen oder Personen in hochgeladenen Dokumenten Dritter. Traces von vor Einführung der Maskierung lassen sich nur in Langfuse selbst löschen.
 
 **Konfiguration** (`.env`): `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`, optional `LANGFUSE_TRACING_ENVIRONMENT` (im Docker-Compose-Setup voreingestellt auf `development`, damit lokale Tests sich vom Betrieb trennen lassen) und `LANGFUSE_RELEASE`. Fehlen die Keys, funktioniert die App unverändert, nur ohne Tracing. Langfuse sendet gepuffert im Hintergrund; kurzlebige Skripte müssen vor dem Beenden `get_client().flush()` aufrufen (wie `backfill_embeddings.py`).
 
@@ -228,7 +247,7 @@ api/                       JSON-API fürs React-Frontend, inkl. YAML-Docstrings 
   assistant.py                /api/assistant(/ask) für die Startseite
 db/                        DB-Verbindung & Schema, von außen per `import db` genutzt (inkl. plz_geo_de.csv: PLZ-Koordinaten für die Entfernungssuche)
 models/                    SQLAlchemy-ORM-Modelle + CRUD je Tabelle (user/customer/job/resume/match_explanation, base.py mit Engine/Session; job/customer/resume mit "deleted"-Flag statt Hard-Delete)
-services/                  Von app.py und api/ gemeinsam genutzte Logik (tracing.py: Langfuse-Setup + @traced)
+services/                  Von app.py und api/ gemeinsam genutzte Logik (tracing.py: Langfuse-Setup + @traced, pii_masking.py: Maskierung personenbezogener Daten)
   assistant_service.py        KI-Assistent-Logik (`ask_assistant()`)
   auth_service.py              Login-Session befüllen (`log_in_user()`)
   permissions.py                Rollen-/Berechtigungslogik

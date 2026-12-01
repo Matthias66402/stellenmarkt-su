@@ -4,6 +4,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import db
 from db import DEFAULT_ROLE
 from services.auth_service import log_in_user
+from services.pii_masking import invalidate_known_names
 
 auth_api = Blueprint("auth_api", __name__, url_prefix="/api/auth")
 
@@ -132,6 +133,7 @@ def register():
         return jsonify(error="Diese E-Mail-Adresse ist bereits registriert."), 400
 
     db.create_user(first_name, last_name, short_name, email, generate_password_hash(password), DEFAULT_ROLE, zip_code, city)
+    invalidate_known_names()
     log_in_user(db.get_user_by_email(email))
     return jsonify(user=_session_user()), 201
 

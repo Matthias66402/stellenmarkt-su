@@ -15,30 +15,16 @@ LANGFUSE_BASE_URL, optional LANGFUSE_TRACING_ENVIRONMENT (z.B. development)
 und LANGFUSE_RELEASE. Ohne Keys ist Tracing aus, die App läuft unverändert.
 """
 import functools
-import re
 
 from flask import has_request_context, session
 from langfuse import Langfuse, MaskOtelSpansResult, OtelSpanPatch, get_client, observe, propagate_attributes
 from opentelemetry import trace as otel_trace
 
-# E-Mail-Adressen und Telefonnummern (aus Lebensläufen, Anschreiben, Stellen-
-# Kontaktdaten) werden vor dem Versand an Langfuse ersetzt - sie helfen beim
-# Debuggen nicht. Namen und Anschriften bleiben bewusst erhalten: Sie sind Teil
-# dessen, was das Modell sieht und übernehmen soll, und lassen sich nicht
-# zuverlässig per Regex erkennen.
-_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-# Telefonnummer = beginnt mit + oder 0, mindestens 7 Ziffern insgesamt, Gruppen
-# durch Leerzeichen, / oder - getrennt (z.B. "+49 30 1234567", "0171/1234567",
-# "030-123 45 67"). Postleitzahlen, Jahreszahlen und Daten fallen nicht darunter.
-_PHONE_RE = re.compile(r"(?<![\w.+])(?:\+\d{1,3}[ /-]?(?:\(0\)[ ]?)?|0)\d{2,5}(?:[ /-]?\d{2,}){1,4}(?![\w.])")
-
-
-def _mask_phone(match):
-    return "<TELEFON>" if sum(c.isdigit() for c in match.group(0)) >= 7 else match.group(0)
-
-
-def mask_text(text):
-    return _PHONE_RE.sub(_mask_phone, _EMAIL_RE.sub("<E-MAIL>", text))
+# Personenbezogene Daten (Namen registrierter Nutzer, Anschriften, Geburtsdaten,
+# E-Mail, Telefon, IBAN, IPs) werden vor dem Versand an Langfuse ersetzt - Regeln
+# und Grenzen der Erkennung siehe services/pii_masking.py. Die KI-Anbieter sehen
+# weiterhin den Klartext, nur der Trace ist maskiert.
+from services.pii_masking import mask_text, mask_value  # noqa: F401 - mask_text auch für Aufrufer hier
 
 
 def _mask_otel_spans(*, params):
@@ -49,10 +35,12 @@ def _mask_otel_spans(*, params):
     for span_id, span in params.spans.items():
         changed = {}
         for key, value in span.attributes.items():
-            if isinstance(value, str):
-                masked = mask_text(value)
-                if masked != value:
-                    changed[key] = masked
+            try:
+                masked = mask_value(value)
+            except Exception:  # noqa: BLE001 - lieber unmaskiert lassen als den Batch verlieren
+                continue
+            if masked != value:
+                changed[key] = masked
         if changed:
             patches[span_id] = OtelSpanPatch(set_attributes=changed)
     return MaskOtelSpansResult(span_patches=patches) if patches else None
@@ -110,5 +98,8 @@ def update_observation(**kwargs):
 
 
 def score_trace(name, value, **kwargs):
-    """Score am aktuellen Trace, z.B. Ergebnis eines automatischen Prüfschritts."""
+    """Score am aktuellen Trace, z.B. Ergebnis eines automatischen Prüfschritts.
+    Scores laufen nicht durch den Span-Masking-Hook, daher comment hier maskieren."""
+    if kwargs.get("comment"):
+        kwargs["comment"] = mask_text(kwargs["comment"])
     get_client().score_current_trace(name=name, value=value, **kwargs)
