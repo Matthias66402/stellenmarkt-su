@@ -1,5 +1,5 @@
 #!/bin/sh
-# Erzeugt einmalig ein selbstsigniertes Zertifikat für https://localhost:8443
+# Erzeugt einmalig ein selbstsigniertes Zertifikat für https://localhost:8444
 # (docker-compose-Service "certgen"). HAProxy erwartet Zertifikat + Schlüssel
 # in einer PEM-Datei.
 set -e

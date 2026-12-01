@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Docker-Setup: Browser geht über den TLS-Proxy (https://localhost:8443, siehe
+// Docker-Setup: Browser geht über den TLS-Proxy (https://localhost:8444, siehe
 // proxy/haproxy.cfg), API-Pfade sind dann relativ. Wird der Vite-Port direkt
 // aufgerufen, leitet der Dev-Server dieselben Flask-Pfade an VITE_DEV_API_PROXY
 // weiter (gleiche Regeln wie im HAProxy - /tools/resume und /resumes ohne
@@ -26,7 +26,7 @@ export default defineConfig({
     host: true,
     port: 5173,
     strictPort: true,
-    // Host-Header kommt hinter dem Proxy als "localhost:8443".
+    // Host-Header kommt hinter dem Proxy als "localhost:8444".
     allowedHosts: true,
     hmr: hmrClientPort ? { clientPort: Number(hmrClientPort) } : undefined,
     proxy: apiTarget

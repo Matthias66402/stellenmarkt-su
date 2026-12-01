@@ -92,7 +92,7 @@ services:
     depends_on:
       - app
 
-  # Einmalig: selbstsigniertes Zertifikat für https://localhost:8443 erzeugen
+  # Einmalig: selbstsigniertes Zertifikat für https://localhost:8444 erzeugen
   # (proxy/certs/, nicht im Git). Beendet sich danach sofort.
   certgen:
     image: alpine:3.20
