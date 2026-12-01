@@ -210,6 +210,8 @@ Bewusst **nicht** maskiert:
 
 **Grenze:** Namen, die nicht in `users` stehen, werden nicht erkannt, etwa Ansprechpartner in Stellenanzeigen oder Personen in hochgeladenen Dokumenten Dritter. Traces von vor Einführung der Maskierung lassen sich nur in Langfuse selbst löschen.
 
+**Tests:** `python -m unittest discover tests` (ohne DB und Langfuse, Standardbibliothek). Neue Erkennungsregeln dort mit Beispielen ergänzen, die maskiert werden bzw. unverändert bleiben müssen (`tests/test_pii_masking.py`).
+
 **Konfiguration** (`.env`): `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`, optional `LANGFUSE_TRACING_ENVIRONMENT` (im Docker-Compose-Setup voreingestellt auf `development`, damit lokale Tests sich vom Betrieb trennen lassen) und `LANGFUSE_RELEASE`. Fehlen die Keys, funktioniert die App unverändert, nur ohne Tracing. Langfuse sendet gepuffert im Hintergrund; kurzlebige Skripte müssen vor dem Beenden `get_client().flush()` aufrufen (wie `backfill_embeddings.py`).
 
 **Neue KI-Aufrufe:** Client aus `services/ai_clients.py` verwenden, einen eigenen `name=` setzen und die aufrufende Service-Funktion mit `@traced(...)` versehen (verb-first, kebab-case, z.B. `summarize-resume`), Input/Output per `update_observation()` auf das Wesentliche beschränken.
@@ -248,6 +250,7 @@ api/                       JSON-API fürs React-Frontend, inkl. YAML-Docstrings 
 db/                        DB-Verbindung & Schema, von außen per `import db` genutzt (inkl. plz_geo_de.csv: PLZ-Koordinaten für die Entfernungssuche)
 models/                    SQLAlchemy-ORM-Modelle + CRUD je Tabelle (user/customer/job/resume/match_explanation, base.py mit Engine/Session; job/customer/resume mit "deleted"-Flag statt Hard-Delete)
 services/                  Von app.py und api/ gemeinsam genutzte Logik (tracing.py: Langfuse-Setup + @traced, pii_masking.py: Maskierung personenbezogener Daten)
+tests/                     Unit-Tests (python -m unittest discover tests)
   assistant_service.py        KI-Assistent-Logik (`ask_assistant()`)
   auth_service.py              Login-Session befüllen (`log_in_user()`)
   permissions.py                Rollen-/Berechtigungslogik
