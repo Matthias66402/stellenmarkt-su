@@ -21,6 +21,7 @@ from models import (
     count_active_jobs,
     count_active_matches,
     get_job,
+    get_active_job,
     create_job,
     update_job,
     delete_job,

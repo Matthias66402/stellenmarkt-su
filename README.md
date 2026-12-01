@@ -8,7 +8,7 @@ Flask liefert **keine eigenen Seiten** mehr aus — nur noch JSON (`/api/*`) sow
 
 ## Funktionen
 
-- **KI-Assistent** (React-Startseite `/`): beantwortet Fragen zur Website über wählbare KI-Modelle. Der System-Prompt bekommt bei jeder Anfrage automatisch die aktuelle React-Seitenliste mitgegeben (`build_site_map()` in `app.py`), damit der Assistent nichts über nicht existierende Funktionen erfindet. Modell-Logik zentral in `services/assistant_service.py` (`ask_assistant()`).
+- **KI-Assistent** (React-Startseite `/`): beantwortet Fragen zur Website über wählbare KI-Modelle, als [LangGraph](https://langchain-ai.github.io/langgraph/)-Agent mit Werkzeugen (Stellen suchen, Stellendetails, Personensuche nur für Admins/Stellenanbieter) und Gesprächsverlauf - siehe [KI-Assistent: Werkzeuge und Gedächtnis](#ki-assistent-werkzeuge-und-gedächtnis). Der System-Prompt bekommt bei jeder Anfrage automatisch die aktuelle React-Seitenliste mitgegeben (`build_site_map()` in `app.py`), damit der Assistent nichts über nicht existierende Funktionen erfindet. Modell-Logik zentral in `services/assistant_service.py` (`ask_assistant()`).
   - Modelle über [Groq](https://groq.com/) — **optional**: ohne `GROQ_API_KEY` werden diese Modelle automatisch ausgeblendet.
   - Modelle über [OpenAI](https://platform.openai.com/) — `OPENAI_API_KEY` ist Pflicht, da auch die Embeddings darüber laufen.
 - **Login/Registrierung** (`/login`, `/register`): Nutzer registrieren sich (immer mit Rolle `user`), melden sich an/ab; Passwörter gehasht (Werkzeug), Session-Cookie-Auth. Nicht eingeloggte Besucher sehen das Login-Formular auch auf der Startseite. Passwortfelder lassen sich per Augen-Button einblenden (`frontend/src/components/PasswordInput.jsx`).
@@ -50,7 +50,7 @@ Das Backend akzeptiert `per_page` von 1 bis zur größten Option aus `JOBS_PER_P
 
 ## Bot-Schutz des KI-Assistenten
 
-Der Assistent auf der Startseite ist ohne Login nutzbar und kostet pro Frage ein Embedding plus einen Chat-Call. `POST /api/assistant/ask` läuft deshalb vor jedem KI-Aufruf durch `services/assistant_guard.py` (`check()`).
+Der Assistent auf der Startseite ist ohne Login nutzbar und kostet pro Frage mindestens einen Chat-Call, je genutztem Werkzeug ein Embedding und einen weiteren Chat-Call (höchstens `MAX_TOOL_ROUNDS` Werkzeugrunden). `POST /api/assistant/ask` läuft deshalb vor jedem KI-Aufruf durch `services/assistant_guard.py` (`check()`).
 
 **Gezählt wird pro Nutzergerät**, getrennt je Schlüssel: Geräte-ID (im signierten Flask-Session-Cookie, gesetzt von `GET /api/assistant` beim Laden der Startseite, überlebt das Abmelden), Browser-Fingerprint (Header `X-Client-Fingerprint`, SHA-256 aus `frontend/src/api/fingerprint.js`) und eingeloggt zusätzlich die `user_id`. Es gilt der strengste Schlüssel — wer Cookies löscht, hängt weiter am Fingerprint.
 
@@ -205,7 +205,7 @@ Die Generation-Namen (`name=` am Aufruf) entsprechen denen im Token-Log von `ser
 
 Bewusst **nicht** maskiert:
 - Die KI-Anbieter (OpenAI/Groq) bekommen weiterhin den Klartext, da Anschreiben und Lebensläufe den echten Namen und die Anschrift brauchen.
-- Unverändert bleiben auch die DB-Inhalte, darunter die IPs in `assistant_requests`.
+- Unverändert bleiben auch die DB-Inhalte, darunter die IPs in `assistant_requests` und der Gesprächsverlauf des Assistenten (Tabellen `checkpoints*`, nach 7 Tagen ohne Aktivität gelöscht, siehe [KI-Assistent: Werkzeuge und Gedächtnis](#ki-assistent-werkzeuge-und-gedächtnis)).
 - Ebenfalls erhalten bleiben `short_name` (Pseudonym), Firmennamen, Stellenorte ("12345 Berlin" ohne Straße davor), Daten im Werdegang und interne IPs (Docker-Netz, Loopback).
 
 **Grenze:** Namen, die nicht in `users` stehen, werden nicht erkannt, etwa Ansprechpartner in Stellenanzeigen oder Personen in hochgeladenen Dokumenten Dritter. Traces von vor Einführung der Maskierung lassen sich nur in Langfuse selbst löschen.
@@ -226,6 +226,7 @@ Bewusst **nicht** maskiert:
 - **API-Doku**: [flasgger](https://github.com/flasgger/flasgger) (Swagger UI/OpenAPI) — siehe [API-Dokumentation](#api-dokumentation-swagger--openapi)
 - **Datenbank**: PostgreSQL 16 (`pgvector/pgvector:pg16`) + [pgvector](https://github.com/pgvector/pgvector). Schema/Migration über psycopg2 (`db/db_init.py`); CRUD über [SQLAlchemy](https://pypi.org/project/SQLAlchemy/) (`models/`)
 - **KI**: [OpenAI](https://pypi.org/project/openai/)-SDK (auch für Groq über dessen OpenAI-kompatiblen Endpunkt); [groq](https://pypi.org/project/groq/)-SDK nur noch für Fehlerklassen
+- **KI-Agent**: [LangGraph](https://langchain-ai.github.io/langgraph/) (`create_react_agent`) + [langchain-openai](https://pypi.org/project/langchain-openai/) für den KI-Assistenten, Gesprächsverlauf über `langgraph-checkpoint-postgres` (psycopg 3)
 - **KI-Logging**: [Langfuse](https://langfuse.com/) (Drop-in-Wrapper fürs OpenAI-SDK) — siehe [KI-Logging mit Langfuse](#ki-logging-mit-langfuse)
 - **PDF-Erzeugung**: [WeasyPrint](https://pypi.org/project/weasyprint/) (HTML → PDF), braucht native Pango/Cairo-Bibliotheken (im Dockerfile eingerichtet)
 - **Datei-Parsing**: [pypdf](https://pypi.org/project/pypdf/), [python-docx](https://pypi.org/project/python-docx/), [odfpy](https://pypi.org/project/odfpy/)
@@ -251,7 +252,8 @@ db/                        DB-Verbindung & Schema, von außen per `import db` ge
 models/                    SQLAlchemy-ORM-Modelle + CRUD je Tabelle (user/customer/job/resume/match_explanation, base.py mit Engine/Session; job/customer/resume mit "deleted"-Flag statt Hard-Delete)
 services/                  Von app.py und api/ gemeinsam genutzte Logik (tracing.py: Langfuse-Setup + @traced, pii_masking.py: Maskierung personenbezogener Daten)
 tests/                     Unit-Tests (python -m unittest discover tests)
-  assistant_service.py        KI-Assistent-Logik (`ask_assistant()`)
+  assistant_service.py        KI-Assistent-Logik (`ask_assistant()`, LangGraph-Agent + Werkzeuge)
+  assistant_memory.py         Gesprächsverlauf des Assistenten (Postgres-Checkpointer, Aufbewahrung)
   auth_service.py              Login-Session befüllen (`log_in_user()`)
   permissions.py                Rollen-/Berechtigungslogik
   resume_service.py / joboffer_service.py   KI-Generierung + Uploads (inkl. Embedding)
@@ -402,8 +404,30 @@ Bis einschließlich Commit vor der Postgres-Umstellung lief das Projekt auf MySQ
 docker compose exec app python migrate_mysql_to_postgres.py
 ```
 
+## KI-Assistent: Werkzeuge und Gedächtnis
+
+`ask_assistant()` (`services/assistant_service.py`) ist ein LangGraph-ReAct-Agent (`create_react_agent`): Das gewählte Modell bekommt die Seitenliste als System-Prompt und entscheidet selbst, ob und welches Werkzeug es nutzt.
+
+| Werkzeug | Zweck | Verfügbar für |
+|---|---|---|
+| `search_jobs` | Ähnlichkeitssuche über veröffentlichte Stellen (inkl. ID) | alle |
+| `get_job_details` | Beschreibung/Anforderungen einer veröffentlichten Stelle (`db.get_active_job`) | alle |
+| `search_resumes` | Personen, deren Lebenslauf passt (mit Namen) | Admins, Stellenanbieter (`user_read_permission`, wie in der App) |
+
+- **Suchanfragen:** Modelle übergeben meist nur Stichworte („Python“). Die Werkzeuge betten sie deshalb als Profilzeile ein (`_query_embedding`), sonst liegt die Ähnlichkeit zu den Matching-Profilen unter dem Schwellwert.
+- **Grenzen:** höchstens `MAX_TOOL_ROUNDS` (4) Werkzeugrunden je Frage, darüber kommt ein Ersatztext (`GraphRecursionError`).
+- **Gedächtnis:** ein Verlauf je Gerät und Login (`device_id:user_id`, nach Logout kein Zugriff auf den Verlauf des vorherigen Nutzers) in Postgres über `langgraph-checkpoint-postgres` (`services/assistant_memory.py`, Tabellen legt `setup()` beim ersten Zugriff an).
+  - Im Verlauf bleiben die letzten `MAX_HISTORY_MESSAGES` (20) Nachrichten.
+  - Nach jeder Antwort wird der Thread auf den letzten Checkpoint gekürzt (`prune keep_latest`).
+  - Verläufe ohne Aktivität seit 7 Tagen werden gelegentlich gelöscht (`purge_expired`).
+  - Ist die DB für den Checkpointer nicht erreichbar, antwortet der Assistent ohne Verlauf.
+- **Langfuse:** ohne LangChain-Callback. Der OpenAI-Wrapper erfasst die Modellaufrufe von ChatOpenAI als Generation `assistant` (Name per `bind_tools(..., name="assistant")`), die Werkzeuge sind `@traced` (Typ `tool`). Ein zusätzlicher Callback würde jede Generation und ihre Kosten doppelt melden.
+- **Token-Log:** `log_message_usage()` liest die Zahlen aus `usage_metadata` der LangChain-Nachrichten.
+
 ## KI-Assistent erweitern
 
-Neue Modelle in `services/assistant_service.py` ergänzen: Eintrag in `AVAILABLE_MODELS`, `AVAILABE_MODEL_NAMES` und `MODEL_CLIENTS`. Ohne `GROQ_API_KEY` werden neue Groq-Modelle automatisch ausgeblendet.
+Neue Modelle in `services/assistant_service.py` ergänzen: Eintrag in `AVAILABLE_MODELS`, `AVAILABE_MODEL_NAMES` und `MODEL_CLIENTS`. Ohne `GROQ_API_KEY` werden neue Groq-Modelle automatisch ausgeblendet. Das Modell muss Tool-Calling beherrschen (getestet: `gpt-4.1-mini`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`).
+
+Neue Werkzeuge: Funktion mit `@tool` und `@traced("<name>", as_type="tool")` versehen (Docstring = Beschreibung fürs Modell), in `_tools_for_session()` eintragen und - falls nötig - per Rolle freigeben; im System-Prompt (`_system_prompt`) kurz sagen, wann das Modell es nutzen soll.
 
 Neue React-Seiten tauchen **nicht** automatisch im System-Prompt auf — dafür in `app.py` einen Eintrag in `REACT_PAGES` (Pfad + Kurzbeschreibung) ergänzen; `build_site_map()` baut daraus die Seitenliste, die der KI-Assistent bei jeder Anfrage als Systemkontext bekommt. Das gilt auch für neue Funktionen auf bestehenden Seiten (z.B. „Lebenslauf anpassen“ auf der Stellen-Detailseite oder die Matching-Markierungen in der Stellenliste): Der Assistent kennt nur, was in der Beschreibung der jeweiligen Seite steht, und verneint sonst, dass es die Funktion gibt.

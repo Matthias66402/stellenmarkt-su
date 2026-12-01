@@ -163,6 +163,24 @@ def get_job(job_id):
         return job
 
 
+def get_active_job(job_id):
+    """Wie get_job, aber nur heute gültige Stellen - für den KI-Assistenten, der
+    auch anonymen Besuchern antwortet und keine unveröffentlichten Stellen
+    preisgeben darf."""
+    with get_session() as session:
+        stmt = (
+            select(Job, Customer.company_name.label("customer_name"))
+            .join(Customer, Customer.id == Job.customer_id)
+            .where(Job.id == job_id, Job.deleted.is_(False), _active_filter())
+        )
+        row = session.execute(stmt).first()
+        if row is None:
+            return None
+        job = to_dict(row.Job)
+        job["customer_name"] = row.customer_name
+        return job
+
+
 def create_job(position, content, valid_from, valid_until, customer_id, document_link=None, zip_code=None, city=None,
                match_profile=None, match_profile_version=None, embedding=None):
     with get_session() as session:

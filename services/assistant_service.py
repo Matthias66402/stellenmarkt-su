@@ -1,12 +1,24 @@
+import os
+
 from groq import APIStatusError as GroqAPIStatusError
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, trim_messages
+from langchain_core.tools import tool
+from langchain_openai import ChatOpenAI
+from langgraph.errors import GraphRecursionError
+from langgraph.graph.message import REMOVE_ALL_MESSAGES
+from langgraph.prebuilt import create_react_agent
 from openai import APIStatusError as OpenAIAPIStatusError
 
 import db
-from embeddings import embed_text
-from services.ai_clients import openai_client, groq_client
-from services.ai_usage import log_token_usage
-from services.text_utils import strip_think_block
+from embeddings import embed_text, strip_html_to_text
+from services import assistant_memory
+from services.ai_clients import GROQ_API_KEY, openai_client, groq_client
+from services.ai_usage import log_message_usage
+from services.permissions import user_read_permission
+from services.text_utils import compact_whitespace, strip_think_block
 from services.tracing import traced, update_observation
+
+_GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 
 # Verfügbare Zauberer (KI-Modelle). Key = Modell-ID, Value = Anzeigename.
 # Weitere Modelle können hier einfach ergänzt werden.
@@ -89,7 +101,7 @@ def _relevant_jobs_context(embedding, query=None, logger=None):
             valid = f"gültig {job.get('valid_from') or '?'} bis {job.get('valid_until') or '?'}"
         else:
             valid = "kein Gültigkeitszeitraum hinterlegt"
-        lines.append(f"- {job['position']} bei {job['customer_name']} ({city}), {valid}")
+        lines.append(f"- {job['position']} bei {job['customer_name']} ({city}), {valid} [ID {job['id']}]")
     return "\n".join(lines)
 
 
@@ -118,75 +130,174 @@ def _relevant_resumes_context(embedding, query=None, logger=None):
     return "\n".join(lines)
 
 
-@traced("answer-assistant-question", as_type="chain", feature="assistant")
+# --- Werkzeuge -------------------------------------------------------------
+# Das Modell entscheidet selbst, ob und womit es sucht (LangGraph-ReAct-Agent,
+# siehe ask_assistant). Docstring = Beschreibung fürs Modell, Typen = Schema.
+# Tracing ohne LangChain-Callback: Der Langfuse-OpenAI-Wrapper (services/
+# ai_clients.py) patcht das OpenAI-SDK global und erfasst damit auch die Aufrufe
+# von ChatOpenAI als Generation "assistant" - ein zusätzlicher Callback würde
+# jede Generation (und ihre Kosten) doppelt melden und LangGraph-interne Knoten
+# als Rauschen hinzufügen. Die Werkzeuge sind daher selbst @traced (Typ tool).
+
+_JOB_DETAILS_MAX_CHARS = 2000
+
+
+def _query_embedding(query):
+    """Embedding einer Werkzeug-Suchanfrage. Modelle übergeben meist nur
+    Stichworte ("Python"), die gegen die gespeicherten Matching-Profile kaum
+    Ähnlichkeit haben (~0.18, unter _QUESTION_MATCH_MIN_SIMILARITY). In der
+    Form einer Profilzeile (Format siehe match_profile_service) landen die
+    passenden Treffer deutlich vorn (~0.57), ohne Unpassendes gleichmäßig
+    mit anzuheben wie eine vollständige Profilvorlage."""
+    return embed_text(openai_client, f"Fachkenntnisse: {query}\nWerkzeuge und Technologien: {query}")
+
+
+@tool
+@traced("search_jobs", as_type="tool")
+def search_jobs(query: str) -> str:
+    """Sucht aktuell veröffentlichte Stellenangebote, die zu einer Beschreibung passen
+    (Beruf, Fähigkeiten, Branche ...). Liefert Position, Unternehmen, Ort,
+    Gültigkeit und die ID jeder Stelle - prüfe selbst, ob ein Treffer wirklich passt."""
+    return _relevant_jobs_context(_query_embedding(query), query) or "Keine passenden Stellen gefunden."
+
+
+@tool
+@traced("get_job_details", as_type="tool")
+def get_job_details(job_id: int) -> str:
+    """Lädt Beschreibung und Anforderungen einer veröffentlichten Stelle anhand ihrer ID
+    (aus search_jobs)."""
+    job = db.get_active_job(job_id)
+    if not job:
+        return "Keine veröffentlichte Stelle mit dieser ID."
+    text = compact_whitespace(strip_html_to_text(job.get("content") or ""))
+    if len(text) > _JOB_DETAILS_MAX_CHARS:
+        text = text[:_JOB_DETAILS_MAX_CHARS] + " …"
+    place = " ".join(filter(None, [job.get("zip"), job.get("city")])) or "Ort nicht angegeben"
+    return (f"{job['position']} bei {job['customer_name']} ({place}), "
+            f"gültig {job.get('valid_from') or '?'} bis {job.get('valid_until') or '?'}\n\n{text}")
+
+
+@tool
+@traced("search_resumes", as_type="tool")
+def search_resumes(query: str) -> str:
+    """Sucht registrierte Personen, deren Lebenslauf (Werdegang, Fähigkeiten, Erfahrung)
+    am besten zu einer Beschreibung passt, absteigend nach Relevanz - prüfe selbst,
+    ob ein Treffer wirklich passt."""
+    return _relevant_resumes_context(_query_embedding(query), query) or "Keine passenden Personen gefunden."
+
+
+def _tools_for_session():
+    """Personensuche nur für Rollen, die auch in der App Nutzer und deren
+    Lebensläufe sehen dürfen (Admin, Stellenanbieter, siehe
+    user_read_permission) - nicht für anonyme Besucher und Bewerber."""
+    tools = [search_jobs, get_job_details]
+    if user_read_permission():
+        tools.append(search_resumes)
+    return tools
+
+
+# --- Agent -------------------------------------------------------------------
+
+# Höchstens so viele Werkzeugrunden je Frage (Kosten- und Schleifenschutz).
+MAX_TOOL_ROUNDS = 4
+# So viele Nachrichten (Fragen, Antworten, Werkzeugaufrufe) bleiben im Verlauf.
+MAX_HISTORY_MESSAGES = 20
+
+
+def _system_prompt(site_map, can_search_people):
+    people_rule = (
+        "Fragt jemand nach Personen mit bestimmten Fähigkeiten (z.B. 'wer kennt sich mit X aus'), nutze "
+        "search_resumes und nenne den/die Erstplatzierte(n) konkret mit Namen. Erfinde keine Zusatzdetails "
+        "(Firmen, Jahreszahlen, Technologien) - verweise dafür auf die Nutzerseite."
+        if can_search_people else
+        "Auskünfte über registrierte Personen oder deren Lebensläufe gibst du nicht - weise freundlich darauf hin, "
+        "dass das nur angemeldeten Stellenanbietern möglich ist."
+    )
+    return (
+        "Du bist ein Assistent, der bei allgemeinen Fragen zur Website, Stellenbewerbung und Stellenveröffentlichung hilft.\n\n"
+        "Das ist die vollständige, aktuelle Seitenstruktur der Website (Pfad, Zweck):\n"
+        f"{site_map}\n\n"
+        "Diese Liste ist deine einzige Wissensquelle über den Aufbau der Website. "
+        "Wenn eine Seite, ein Menüpunkt oder eine Funktion hier nicht auftaucht, existiert sie nicht - "
+        "erfinde in diesem Fall nichts, sondern sage klar, dass es das nicht gibt. "
+        "Antworte kurz und knapp in normaler Sprache (z.B. Menüpunkt-Name), ohne die technische Route (z.B. /jobs) zu nennen.\n\n"
+        "Für Fragen nach konkreten Stellen nutze search_jobs und bei Bedarf get_job_details. Nenne nur Stellen "
+        "aus den Werkzeug-Ergebnissen und erfinde keine Details (z.B. Gehalt). Passt keine Stelle, sag das offen. "
+        f"{people_rule}\n"
+        "Fragen zur Website selbst beantwortest du ohne Werkzeuge. Beziehe dich bei Rückfragen auf den bisherigen Gesprächsverlauf."
+    )
+
+
+def _chat_model(model_id, tools):
+    """LangChain-Chatmodell für model_id mit gebundenen Werkzeugen - Groq-
+    Modelle über die OpenAI-kompatible Groq-API wie in services/ai_clients.py.
+    name="assistant" geht über bind_tools in jeden API-Aufruf; der Langfuse-
+    OpenAI-Wrapper entnimmt ihn dort als Namen der Generation (wie bisher),
+    bevor die Parameter an die API gehen. (Im Konstruktor bzw. in model_kwargs
+    würde ChatOpenAI name als eigenen Runnable-Namen behalten.)"""
+    via_groq = MODEL_CLIENTS.get(model_id) is groq_client
+    extra = {"reasoning_effort": "low"} if model_id in REASONING_MODELS else {}
+    model = ChatOpenAI(
+        model=model_id,
+        api_key=GROQ_API_KEY if via_groq else os.environ["OPENAI_API_KEY"],
+        base_url=_GROQ_BASE_URL if via_groq else None,
+        use_responses_api=False,
+        max_retries=1,
+        **extra,
+    )
+    return model.bind_tools(tools, name="assistant")
+
+
+def _trim_history(state):
+    """Vor jedem Modellaufruf: Verlauf auf die letzten MAX_HISTORY_MESSAGES
+    Nachrichten kürzen, beginnend mit einer Frage (keine verwaisten
+    Werkzeug-Antworten). Ersetzt den gespeicherten Verlauf, damit er auch in
+    der DB nicht wächst."""
+    messages = state["messages"]
+    if len(messages) <= MAX_HISTORY_MESSAGES:
+        return {"llm_input_messages": messages}
+    trimmed = trim_messages(messages, max_tokens=MAX_HISTORY_MESSAGES, token_counter=len,
+                            strategy="last", start_on="human", include_system=False)
+    return {"messages": [RemoveMessage(id=REMOVE_ALL_MESSAGES), *trimmed]}
+
+
+@traced("answer-assistant-question", as_type="agent", feature="assistant")
 def ask_assistant(question, model_id, site_map, logger=None):
-    """Stellt eine Frage an das gewählte KI-Modell, mit der aktuellen
-    Seitenstruktur (site_map, siehe build_site_map() in app.py) sowie den zur
-    Frage passendsten aktuellen Stellenangeboten (siehe _relevant_jobs_context)
-    als Systemkontext. Gibt (answer, resolved_model_id) zurück - resolved_model_id
-    weicht von model_id ab, wenn dieses unbekannt/nicht verfügbar war."""
+    """Beantwortet eine Frage mit einem LangGraph-ReAct-Agenten: Das gewählte
+    Modell bekommt die Seitenstruktur (site_map, siehe build_site_map() in
+    app.py) als Systemkontext und entscheidet selbst, ob es Stellen bzw. -
+    nur für Admins/Stellenanbieter - Personen sucht (Werkzeuge oben). Der
+    Gesprächsverlauf je Gerät und Login liegt in Postgres
+    (services/assistant_memory.py). Gibt (answer, resolved_model_id) zurück -
+    resolved_model_id weicht von model_id ab, wenn dieses unbekannt/nicht
+    verfügbar war."""
     update_observation(input={"question": question, "requested_model": model_id})
     if model_id not in AVAILABLE_MODELS:
         model_id = DEFAULT_MODEL
-    update_observation(metadata={"model": model_id})
-
     wizard_name = AVAILABE_MODEL_NAMES.get(model_id, "KI-Modelle")
-    active_client = MODEL_CLIENTS.get(model_id, openai_client)
 
-    # Eine Embedding-Berechnung für beide Ähnlichkeitssuchen (Jobs + Lebensläufe)
-    # wiederverwenden, statt sie doppelt anzufragen.
-    question_embedding = embed_text(openai_client, question, logger)
+    tools = _tools_for_session()
+    thread = assistant_memory.thread_id()
+    checkpointer = assistant_memory.get_checkpointer() if thread else None
+    update_observation(metadata={"model": model_id, "tools": [t.name for t in tools],
+                                 "history": checkpointer is not None})
 
-    jobs_context = _relevant_jobs_context(question_embedding, question, logger)
-    jobs_section = (
-        "\n\nZur Frage passende, veröffentlichte Stellenangebote (per Ähnlichkeitssuche):\n"
-        f"{jobs_context}\n\n"
-        "Nenne daraus konkrete Stellen, wenn danach gefragt wird. Erfinde keine Details (z.B. Anforderungen, "
-        "Gehalt) - verweise dafür auf die Stellenangebote-Seite. Passt keine davon zur Frage, sag das offen."
-        if jobs_context else ""
+    agent = create_react_agent(
+        _chat_model(model_id, tools),
+        tools=tools,
+        prompt=_system_prompt(site_map, search_resumes in tools),
+        pre_model_hook=_trim_history,
+        checkpointer=checkpointer,
     )
-
-    resumes_context = _relevant_resumes_context(question_embedding, question, logger)
-    resumes_section = (
-        "\n\nPer Vektor-Ähnlichkeitssuche über den vollständigen Lebenslauftext (Werdegang, Fähigkeiten, "
-        "Erfahrung) ermittelte, am besten zur Frage passende Personen, absteigend nach Relevanz:\n"
-        f"{resumes_context}\n\n"
-        "Das ist eine Tatsache, auch wenn der Lebenslauf-Inhalt hier fehlt. Fragt jemand nach Personen mit "
-        "bestimmten Fähigkeiten (z.B. 'wer kennt sich mit X aus'), nenne den/die Erstplatzierte(n) konkret mit "
-        "Namen, statt auszuweichen. Erfinde keine Zusatzdetails (Firmen, Jahreszahlen, Technologien) - verweise "
-        "dafür auf die Nutzerseite. Hat die Frage nichts mit Bewerbungen/Fähigkeiten zu tun, erwähne die Liste nicht."
-        if resumes_context else ""
-    )
-
-    # Denkmodelle rechnen ihre Denk-Tokens als Output ab; für kurze Assistenten-
-    # Antworten reicht niedriger Aufwand. Andere Modelle kennen den Parameter nicht.
-    extra_args = {"reasoning_effort": "low"} if model_id in REASONING_MODELS else {}
+    config = {
+        # Je Werkzeugrunde drei Schritte (Kürzen, Modell, Werkzeuge), dazu die Antwort.
+        "recursion_limit": 3 * MAX_TOOL_ROUNDS + 2,
+    }
+    if checkpointer:
+        config["configurable"] = {"thread_id": thread}
 
     try:
-        response = active_client.chat.completions.create(
-            model=model_id,
-            name="assistant",  # Name der Generation in Langfuse
-            messages=[
-                {"role": "system", "content": (
-                    "Du bist ein Assistent, der bei allgemeinen Fragen zur Website, Stellenbewerbung und Stellenveröffentlichung hilft.\n\n"
-                    "Das ist die vollständige, aktuelle Seitenstruktur der Website (Pfad, Zweck):\n"
-                    f"{site_map}\n\n"
-                    "Diese Liste ist deine einzige Wissensquelle über den Aufbau der Website. "
-                    "Wenn eine Seite, ein Menüpunkt oder eine Funktion hier nicht auftaucht, existiert sie nicht - "
-                    "erfinde in diesem Fall nichts, sondern sage klar, dass es das nicht gibt. "
-                    "Die Website ist noch im Aufbau, die Liste kann sich also häufig ändern - verlasse dich ausschließlich auf die aktuelle Liste oben, nicht auf frühere Annahmen. "
-                    "Antworte kurz und knapp in normaler Sprache (z.B. Menüpunkt-Name), ohne die technische Route (z.B. /jobs) zu nennen."
-                    f"{jobs_section}"
-                    f"{resumes_section}"
-                )},
-                {"role": "user", "content": question},
-            ],
-            **extra_args,
-        )
-        log_token_usage("assistant", model_id, response)
-        answer = strip_think_block(response.choices[0].message.content)
-        update_observation(output=answer)
-        return answer, model_id
+        result = agent.invoke({"messages": [HumanMessage(question)]}, config=config)
     except (GroqAPIStatusError, OpenAIAPIStatusError) as e:
         if e.status_code == 429:
             if logger:
@@ -200,3 +311,22 @@ def ask_assistant(question, model_id, site_map, logger=None):
         # trotzdem als Fehler sichtbar machen.
         update_observation(output=answer, level="ERROR", status_message=f"API-Fehler {e.status_code}")
         return answer, model_id
+    except GraphRecursionError:
+        answer = f"🧙 {wizard_name} hat sich in seinen Zaubersprüchen verheddert. Bitte stelle die Frage etwas konkreter."
+        update_observation(output=answer, level="WARNING", status_message="Zu viele Werkzeugrunden")
+        return answer, model_id
+    finally:
+        if checkpointer:
+            assistant_memory.compact_thread(checkpointer, thread)
+            assistant_memory.purge_expired(checkpointer)
+
+    # Token-Verbrauch der Modellaufrufe zu dieser Frage (nach der letzten Frage im Verlauf).
+    messages = result["messages"]
+    last_question = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
+    for message in messages[last_question + 1:]:
+        if isinstance(message, AIMessage):
+            log_message_usage("assistant", model_id, message)
+
+    answer = strip_think_block(messages[-1].content)
+    update_observation(output=answer)
+    return answer, model_id

@@ -58,6 +58,9 @@ jobs:
       - name: Check syntax
         run: python -m compileall -q app.py embeddings.py document_extraction.py api db models services
 
+      - name: Unit tests
+        run: python -m unittest discover tests
+
       - name: Smoke test (App-Import inkl. DB-Migration gegen den Postgres-Service)
         run: python -c "import app"
 

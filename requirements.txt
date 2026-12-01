@@ -12,3 +12,7 @@ weasyprint~=70.0  # pdf_service nutzt URLFetcher(allowed_protocols=...), geteste
 pypdf
 python-docx
 odfpy
+langgraph>=1.2,<2  # KI-Assistent als ReAct-Agent mit Werkzeugen (services/assistant_service.py)
+langchain-openai>=1.8,<2
+langgraph-checkpoint-postgres>=3.2,<4  # Gesprächsverlauf des Assistenten (services/assistant_memory.py)
+psycopg[binary,pool]>=3.2  # für den Checkpointer; die übrige App nutzt psycopg2 über SQLAlchemy
