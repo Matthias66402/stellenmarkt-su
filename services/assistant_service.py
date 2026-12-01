@@ -1,7 +1,8 @@
 import os
+import re
 
 from groq import APIStatusError as GroqAPIStatusError
-from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, trim_messages
+from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, ToolMessage, trim_messages
 from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
 from langgraph.errors import GraphRecursionError
@@ -72,6 +73,50 @@ if groq_client is None:
 # Modell entscheidet über den Prompt selbst, ob ein Treffer aus der Liste
 # tatsächlich zur Frage passt.
 _QUESTION_MATCH_MIN_SIMILARITY = 0.3
+# Höchstens so viele abgelaufene Stellen als Hinweis (siehe _relevant_jobs_context).
+_EXPIRED_JOBS_TOP_K = 3
+
+
+def job_link(job_id):
+    """Pfad der Stellen-Detailseite im React-Frontend (Route jobs/:jobId/edit,
+    für alle lesbar). Das Frontend macht in Antworten des Assistenten nur
+    Markdown-Links auf genau dieses Muster klickbar (HomePage.jsx)."""
+    return f"/jobs/{int(job_id)}/edit"
+
+
+# Stellen in Werkzeug-Ergebnissen: "<Position> bei <Firma> ... [ID 8, Link: /jobs/8/edit]"
+# bzw. bei abgelaufenen/Details "... [Link: /jobs/8/edit]" (siehe Formatierung unten).
+_TOOL_JOB_RE = re.compile(r"^(?:- )?(?P<position>.+?) bei .*?\[(?:ID \d+, )?Link: (?P<link>/jobs/\d+/edit)\]",
+                          re.MULTILINE)
+_TRAILING_PARENS_RE = re.compile(r"\s*\([^()]*\)\s*$")
+
+
+def _link_job_mentions(answer, tool_texts):
+    """Verlinkt Stellen aus den Werkzeug-Ergebnissen dieser Frage, die das
+    Modell in der Antwort nennt, aber nicht selbst verlinkt hat (es hält sich
+    nicht zuverlässig an die Anweisung): erstes Vorkommen der Position - oder
+    der Position ohne Klammerzusatz wie "(w/d/m)" - wird zu [Position](Link)."""
+    for text in tool_texts:
+        for match in _TOOL_JOB_RE.finditer(text):
+            link = match["link"]
+            if f"]({link})" in answer:
+                continue
+            position = match["position"].strip()
+            for candidate in dict.fromkeys([position, _TRAILING_PARENS_RE.sub("", position)]):
+                if len(candidate) < 4:
+                    continue
+                # Nur als ganzes Wort ("Netzwerkadministrator", nicht der Anfang
+                # von "Netzwerkadministratoren") und nicht in einem vorhandenen Link-Text.
+                found = re.search(rf"(?<!\w){re.escape(candidate)}(?!\w)", answer)
+                index = found.start() if found else -1
+                if index >= 0 and answer.rfind("[", 0, index) <= answer.rfind("]", 0, index):
+                    answer = f"{answer[:index]}[{candidate}]({link}){answer[index + len(candidate):]}"
+                    break
+    return answer
+
+
+def _similarity(job):
+    return float(job["similarity"]) if job.get("similarity") is not None else 0.0
 
 
 @traced("retrieve-jobs", as_type="retriever")
@@ -79,20 +124,30 @@ def _relevant_jobs_context(embedding, query=None, logger=None):
     """Sucht per Embedding-Ähnlichkeit (dieselbe pgvector-Suche wie beim
     Resume<->Job-Matching) die zur Frage passendsten, aktuell veröffentlichten
     Stellenangebote und formatiert sie als kurzen Kontext-Block für den
-    Assistenten. Gibt None zurück, wenn kein Embedding vorliegt oder keine
-    ausreichend ähnlichen Jobs existieren - der Assistent fällt dann auf sein
-    Wissen über die Seitenstruktur zurück, statt Details zu erfinden."""
+    Assistenten.
+
+    Zusätzlich werden abgelaufene Stellen gesucht: Passen welche besser als die
+    beste gültige (z.B. "Buchhalter", wenn nur die Buchhaltungsstellen
+    abgelaufen sind und gültig nur Unpassendes über dem niedrigen Schwellwert
+    liegt), werden sie als abgelaufen angehängt - die Stellenliste der App
+    zeigt sie ja auch, der Assistent soll sie nicht verschweigen, aber auch
+    nicht als offen anbieten. Gibt None zurück, wenn kein Embedding vorliegt
+    oder nichts ausreichend Ähnliches existiert."""
     update_observation(input={"query": query, "top_k": 5, "min_similarity": _QUESTION_MATCH_MIN_SIMILARITY})
     if not embedding:
         update_observation(output=[], level="WARNING", status_message="Kein Embedding der Frage")
         return None
     jobs = db.find_matching_jobs(embedding, top_k=5, min_similarity=_QUESTION_MATCH_MIN_SIMILARITY)
+    best_active = max((_similarity(job) for job in jobs), default=0.0)
+    expired = [job for job in db.find_matching_jobs(embedding, top_k=_EXPIRED_JOBS_TOP_K,
+                                                     min_similarity=_QUESTION_MATCH_MIN_SIMILARITY, expired=True)
+               if _similarity(job) > best_active]
     update_observation(output=[
         {"job_id": job["id"], "position": job["position"], "customer": job["customer_name"],
-         "similarity": round(float(job["similarity"]), 3) if job.get("similarity") is not None else None}
-        for job in jobs
+         "similarity": round(_similarity(job), 3), "expired": job in expired}
+        for job in jobs + expired
     ])
-    if not jobs:
+    if not jobs and not expired:
         return None
     lines = []
     for job in jobs:
@@ -101,7 +156,15 @@ def _relevant_jobs_context(embedding, query=None, logger=None):
             valid = f"gültig {job.get('valid_from') or '?'} bis {job.get('valid_until') or '?'}"
         else:
             valid = "kein Gültigkeitszeitraum hinterlegt"
-        lines.append(f"- {job['position']} bei {job['customer_name']} ({city}), {valid} [ID {job['id']}]")
+        lines.append(f"- {job['position']} bei {job['customer_name']} ({city}), {valid} "
+                     f"[ID {job['id']}, Link: {job_link(job['id'])}]")
+    if expired:
+        lines.append("\nPassen besser, sind aber bereits ABGELAUFEN (keine Bewerbung mehr möglich, nicht als offen "
+                     "anbieten, nur als Hinweis nennen):")
+        for job in expired:
+            city = job.get("city") or "Ort nicht angegeben"
+            lines.append(f"- {job['position']} bei {job['customer_name']} ({city}), "
+                         f"abgelaufen am {job['valid_until']:%d.%m.%Y} [Link: {job_link(job['id'])}]")
     return "\n".join(lines)
 
 
@@ -174,7 +237,8 @@ def get_job_details(job_id: int) -> str:
         text = text[:_JOB_DETAILS_MAX_CHARS] + " …"
     place = " ".join(filter(None, [job.get("zip"), job.get("city")])) or "Ort nicht angegeben"
     return (f"{job['position']} bei {job['customer_name']} ({place}), "
-            f"gültig {job.get('valid_from') or '?'} bis {job.get('valid_until') or '?'}\n\n{text}")
+            f"gültig {job.get('valid_from') or '?'} bis {job.get('valid_until') or '?'} "
+            f"[Link: {job_link(job['id'])}]\n\n{text}")
 
 
 @tool
@@ -221,10 +285,16 @@ def _system_prompt(site_map, can_search_people):
         "Wenn eine Seite, ein Menüpunkt oder eine Funktion hier nicht auftaucht, existiert sie nicht - "
         "erfinde in diesem Fall nichts, sondern sage klar, dass es das nicht gibt. "
         "Antworte kurz und knapp in normaler Sprache (z.B. Menüpunkt-Name), ohne die technische Route (z.B. /jobs) zu nennen.\n\n"
+        "Einzige Ausnahme: Jede Stelle, die du nennst - auch abgelaufene -, verlinkst du als Markdown-Link mit "
+        "dem Link aus dem Werkzeug-Ergebnis, z.B. [Buchhalterin](/jobs/2/edit) - nur diese Links, keine anderen URLs.\n"
         "Für Fragen nach konkreten Stellen nutze search_jobs und bei Bedarf get_job_details. Nenne nur Stellen "
         "aus den Werkzeug-Ergebnissen und erfinde keine Details (z.B. Gehalt). Passt keine Stelle, sag das offen. "
+        "Als abgelaufen markierte Stellen bietest du nicht als offen an - erwähne sie nur als Hinweis mit "
+        "Ablaufdatum, wenn keine gültige Stelle zur Frage passt. "
         f"{people_rule}\n"
-        "Fragen zur Website selbst beantwortest du ohne Werkzeuge. Beziehe dich bei Rückfragen auf den bisherigen Gesprächsverlauf."
+        "Fragen zur Website selbst beantwortest du ohne Werkzeuge. Beziehe dich bei Rückfragen auf den bisherigen Gesprächsverlauf, "
+        "aber suche bei jeder Frage nach Stellen oder Personen neu - auch wenn dieselbe Frage schon beantwortet wurde: "
+        "Stellen werden laufend veröffentlicht, verlängert oder beendet, frühere Antworten können veraltet sein."
     )
 
 
@@ -248,17 +318,31 @@ def _chat_model(model_id, tools):
     return model.bind_tools(tools, name="assistant")
 
 
+def _without_old_tool_steps(messages):
+    """Werkzeugaufrufe und -ergebnisse früherer Fragen entfernen, nur Fragen
+    und Antworten bleiben. Sonst beantwortet das Modell eine wiederholte Frage
+    aus der alten Trefferliste, statt neu zu suchen - und verpasst z.B. eine
+    inzwischen verlängerte Stelle. Die Schritte der aktuellen Frage bleiben."""
+    last_question = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=0)
+    earlier = [m for m in messages[:last_question]
+               if not isinstance(m, ToolMessage) and not (isinstance(m, AIMessage) and m.tool_calls)]
+    return earlier + messages[last_question:]
+
+
 def _trim_history(state):
     """Vor jedem Modellaufruf: Verlauf auf die letzten MAX_HISTORY_MESSAGES
     Nachrichten kürzen, beginnend mit einer Frage (keine verwaisten
-    Werkzeug-Antworten). Ersetzt den gespeicherten Verlauf, damit er auch in
-    der DB nicht wächst."""
+    Werkzeug-Antworten) - das ersetzt den gespeicherten Verlauf, damit er auch
+    in der DB nicht wächst. Ans Modell gehen frühere Fragen nur ohne ihre
+    Werkzeugschritte (_without_old_tool_steps)."""
     messages = state["messages"]
-    if len(messages) <= MAX_HISTORY_MESSAGES:
-        return {"llm_input_messages": messages}
-    trimmed = trim_messages(messages, max_tokens=MAX_HISTORY_MESSAGES, token_counter=len,
-                            strategy="last", start_on="human", include_system=False)
-    return {"messages": [RemoveMessage(id=REMOVE_ALL_MESSAGES), *trimmed]}
+    update = {}
+    if len(messages) > MAX_HISTORY_MESSAGES:
+        messages = trim_messages(messages, max_tokens=MAX_HISTORY_MESSAGES, token_counter=len,
+                                 strategy="last", start_on="human", include_system=False)
+        update["messages"] = [RemoveMessage(id=REMOVE_ALL_MESSAGES), *messages]
+    update["llm_input_messages"] = _without_old_tool_steps(messages)
+    return update
 
 
 @traced("answer-assistant-question", as_type="agent", feature="assistant")
@@ -328,5 +412,7 @@ def ask_assistant(question, model_id, site_map, logger=None):
             log_message_usage("assistant", model_id, message)
 
     answer = strip_think_block(messages[-1].content)
+    tool_texts = [m.content for m in messages[last_question + 1:] if isinstance(m, ToolMessage)]
+    answer = _link_job_mentions(answer, tool_texts)
     update_observation(output=answer)
     return answer, model_id

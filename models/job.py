@@ -209,19 +209,24 @@ def update_job(job_id, position, content, valid_from, valid_until, customer_id, 
         job.embedding = embedding
 
 
-def find_matching_jobs(embedding, top_k=5, min_similarity=MIN_MATCH_SIMILARITY):
+def find_matching_jobs(embedding, top_k=5, min_similarity=MIN_MATCH_SIMILARITY, expired=False):
     """Liefert die top_k heute gültigen Jobs mit Cosine Similarity >=
     min_similarity zum gegebenen Embedding (1.0 = identisch), absteigend
     sortiert, inkl. Kundenname für die Anzeige. embedding kann von einem Job,
     einem Lebenslauf oder einer Frage (KI-Assistent) stammen. Läuft nativ per
-    pgvector-Index (idx_jobs_embedding_hnsw)."""
+    pgvector-Index (idx_jobs_embedding_hnsw).
+
+    expired=True: stattdessen nur bereits abgelaufene Jobs (valid_until vor
+    heute) - für den Hinweis des KI-Assistenten, dass eine passende Stelle
+    existierte. Noch nicht gestartete Jobs bleiben in beiden Fällen außen vor."""
     similarity = (1 - Job.embedding.cosine_distance(embedding)).label("similarity")
+    validity = Job.valid_until < func.current_date() if expired else _active_filter()
     with get_session() as session:
         stmt = (
             select(Job.id, Job.position, Job.city, Job.valid_from, Job.valid_until,
                    Customer.company_name.label("customer_name"), similarity)
             .join(Customer, Customer.id == Job.customer_id)
-            .where(Job.deleted.is_(False), _active_filter())
+            .where(Job.deleted.is_(False), validity)
             .where(Job.embedding.isnot(None))
             .where(similarity >= min_similarity)
             .order_by(Job.embedding.cosine_distance(embedding))

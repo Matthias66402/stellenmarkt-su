@@ -1220,6 +1220,17 @@ html.react-app #answer {
     border-style: solid;
     border-color: var(--card-border);
     background: var(--panel-bg);
+    /* Zeilenumbrüche der KI-Antwort erhalten (Aufzählungen mit Stellen-Links). */
+    white-space: pre-line;
+}
+
+/* Stellen-Links in der KI-Antwort (HomePage.jsx renderAnswer) - Farbe wie die
+   Links in den Tabellen, unterstrichen, damit sie im Fließtext auffallen. */
+html.react-app #answer a {
+    color: var(--gold-2);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 html.react-app .entity-view p {

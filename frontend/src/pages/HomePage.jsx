@@ -15,6 +15,28 @@ function formatDuration(seconds) {
 
 const WAITING_TEXT = 'Die KI wartet auf deine Frage ...'
 
+// Markdown-Links des Assistenten auf Stellen-Detailseiten, z.B.
+// [Buchhalterin](/jobs/2/edit) (Pfad aus job_link() in services/assistant_service.py).
+// Nur genau dieses Muster wird klickbar - andere Links/URLs und HTML bleiben
+// reiner Text (React escaped ihn), das Modell kann also nichts Fremdes einschleusen.
+const JOB_LINK_RE = /\[([^\]\n]+)\]\((\/jobs\/\d+\/edit)\)/g
+
+function renderAnswer(text) {
+    const parts = []
+    let last = 0
+    for (const match of text.matchAll(JOB_LINK_RE)) {
+        parts.push(text.slice(last, match.index))
+        parts.push(
+            <Link key={match.index} to={match[2]}>
+                {match[1]}
+            </Link>,
+        )
+        last = match.index + match[0].length
+    }
+    parts.push(text.slice(last))
+    return parts
+}
+
 export default function HomePage() {
     const { user } = useOutletContext()
     const [models, setModels] = useState(null)
@@ -198,7 +220,7 @@ export default function HomePage() {
                         </div>
                     </form>
                     <div className="answer-wrap">
-                        <p id="answer">{answer}</p>
+                        <p id="answer">{renderAnswer(answer)}</p>
                         <div
                             className={`generating-indicator${asking ? ' visible' : ''}`}
                         >
