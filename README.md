@@ -53,6 +53,7 @@ Startet App, PostgreSQL, React-Dev-Server und den TLS-Proxy (HAProxy).
 - **Daten:** Die DB liegt im Volume `stellenmarkt-su_aiproject_postgres_data`, generierte und hochgeladene Dateien unter `./data`.
 - **Python-Änderungen** übernimmt der Flask-Debug-Reloader automatisch.
 - **`.env`-Änderungen** brauchen `docker compose up -d app`.
+- **Betrieb mit gunicorn:** `FLASK_DEBUG=0` in der `.env`, dann `docker compose up -d --build app`. Statt des Flask-Servers startet gunicorn mit 2 Prozessen à 4 Threads und 120 s Timeout (`gunicorn.conf.py`, anpassbar über `GUNICORN_WORKERS`, `GUNICORN_THREADS`, `GUNICORN_TIMEOUT`). Code-Änderungen werden dann erst nach `docker compose restart app` aktiv.
 - **Änderungen an `requirements.txt` oder `Dockerfile`** brauchen `docker compose up -d --build app`.
 
 ### Lokal ohne Docker
@@ -76,7 +77,7 @@ Unter Windows lässt sich WeasyPrint nicht per `pip` allein betreiben (braucht G
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | PostgreSQL-Verbindung |
 | `SECRET_KEY` | Flask-Session-Secret |
 | `PROXY_SHARED_SECRET` | Geheimnis zwischen TLS-Proxy und Flask (z.B. `python -c "import secrets;print(secrets.token_hex(32))"`). Ohne Wert werden TLS-Fingerprint und `X-Forwarded-For` ignoriert |
-| `FLASK_DEBUG` | `1` = Reloader + Debugger (in Compose gesetzt). **Nie öffentlich**, da der Debugger Codeausführung erlaubt |
+| `FLASK_DEBUG` | `1` (Compose-Standard) = Flask-Entwicklungsserver mit Reloader + Debugger. **Nie öffentlich**, da der Debugger Codeausführung erlaubt. `0` = gunicorn im Container (siehe Betrieb) |
 
 Nur `.env.example` ist versioniert.
 
@@ -137,12 +138,13 @@ Register-ScheduledTask -TaskName 'stellenmarkt-su DB Backup' -Action $action -Tr
 | KI-Logging | [Langfuse](https://langfuse.com/) (Drop-in-Wrapper fürs OpenAI-SDK) |
 | Dokumente | WeasyPrint (HTML → PDF, braucht Pango/Cairo, im Dockerfile eingerichtet); pypdf, python-docx, odfpy |
 | Frontend | React + Vite + react-router-dom; Quill + DOMPurify (Stellenbeschreibung); `static/style.css`, Font Awesome |
-| Betrieb | Docker Compose: App, PostgreSQL, Vite, HAProxy (TLS) |
+| Betrieb | Docker Compose: App (Flask-Server in der Entwicklung, gunicorn im Betrieb), PostgreSQL, Vite, HAProxy (TLS) |
 
 ### Projektstruktur
 
 ```
 app.py                     Flask-Setup, Swagger-Config, Blueprints, Datei-Routen, Seitenliste für den Assistenten (REACT_PAGES, build_site_map())
+gunicorn.conf.py           gunicorn-Einstellungen für den Betrieb (FLASK_DEBUG=0)
 api/                       JSON-API (je Bereich ein Blueprint, Swagger als YAML-Docstrings): auth, jobs, customers, users, resumes, tools, assistant
 db/                        DB-Verbindung, Schema/Migrationen (db_init.py), PLZ-Koordinaten (plz_geo_de.csv); genutzt per `import db`
 models/                    SQLAlchemy-Modelle + CRUD je Tabelle, base.py mit Engine/Session und MIN_MATCH_SIMILARITY

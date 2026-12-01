@@ -129,10 +129,19 @@ def _load_zip_geo(cur):
     """)
 
 
+# Schlüssel der Postgres-Advisory-Sperre für init_db (beliebige feste Zahl).
+_INIT_DB_LOCK_KEY = 7_420_311
+
+
 def init_db():
     conn = get_connection()
     try:
         with conn.cursor() as cur:
+            # Unter gunicorn startet jeder Worker die App und damit init_db parallel;
+            # gleichzeitige DDL auf dieselben Objekte bricht ab ("tuple concurrently
+            # updated", "trigger ... already exists"). Die Sperre lässt die Worker
+            # nacheinander laufen; sie fällt spätestens mit conn.close() weg.
+            cur.execute("SELECT pg_advisory_lock(%s)", (_INIT_DB_LOCK_KEY,))
             cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
             _load_zip_geo(cur)
 

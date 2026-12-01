@@ -15,4 +15,6 @@ COPY . .
 
 EXPOSE 5003
 
-CMD ["python", "app.py"]
+# FLASK_DEBUG=1: Flask-Entwicklungsserver mit Reloader und Debugger (Compose-Standard).
+# Sonst gunicorn mit mehreren Workern (gunicorn.conf.py) für den Betrieb.
+CMD ["sh", "-c", "if [ \"$FLASK_DEBUG\" = 1 ]; then exec python app.py; else exec gunicorn -c gunicorn.conf.py app:app; fi"]

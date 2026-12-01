@@ -28,8 +28,10 @@ services:
       # den internen Port erreicht, nicht über den nach außen gemappten ${DB_PORT}.
       DB_HOST: postgres
       DB_PORT: 5432
-      # Dev-Setup: Flask-Reloader + Debugger an (app.py). Für den Betrieb weglassen.
-      FLASK_DEBUG: "1"
+      # 1 (Standard) = Flask-Entwicklungsserver mit Reloader + Debugger, 0 = gunicorn
+      # für den Betrieb (Dockerfile, gunicorn.conf.py). Umschalten per FLASK_DEBUG in
+      # der .env oder der Shell, danach "docker compose up -d app".
+      FLASK_DEBUG: ${FLASK_DEBUG:-1}
       # Langfuse-Traces dieses Setups als "development" markieren (überschreibbar
       # per LANGFUSE_TRACING_ENVIRONMENT in der .env).
       LANGFUSE_TRACING_ENVIRONMENT: ${LANGFUSE_TRACING_ENVIRONMENT:-development}
@@ -52,6 +54,7 @@ services:
       # Abhängigkeiten (requirements.txt) oder dem Dockerfile ist ein
       # Rebuild weiterhin erforderlich.
       - ./app.py:/app/app.py
+      - ./gunicorn.conf.py:/app/gunicorn.conf.py
       - ./api:/app/api
       - ./db:/app/db
       - ./models:/app/models
