@@ -421,6 +421,7 @@ docker compose exec app python migrate_mysql_to_postgres.py
   - Nach jeder Antwort wird der Thread auf den letzten Checkpoint gekürzt (`prune keep_latest`).
   - Verläufe ohne Aktivität seit 7 Tagen werden gelegentlich gelöscht (`purge_expired`).
   - Ist die DB für den Checkpointer nicht erreichbar, antwortet der Assistent ohne Verlauf.
+  - Button **„Neues Gespräch“** auf der Startseite: `DELETE /api/assistant/history` löscht den Verlauf des Geräts/Logins. Aktiv ist er nur, wenn es einen Verlauf gibt (`has_history` aus `GET /api/assistant`, nach jeder Antwort gesetzt).
 - **Langfuse:** ohne LangChain-Callback. Der OpenAI-Wrapper erfasst die Modellaufrufe von ChatOpenAI als Generation `assistant` (Name per `bind_tools(..., name="assistant")`), die Werkzeuge sind `@traced` (Typ `tool`). Ein zusätzlicher Callback würde jede Generation und ihre Kosten doppelt melden.
 - **Token-Log:** `log_message_usage()` liest die Zahlen aus `usage_metadata` der LangChain-Nachrichten.
 

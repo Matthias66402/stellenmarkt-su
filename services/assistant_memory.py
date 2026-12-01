@@ -82,6 +82,37 @@ def thread_id():
     return f"{device_id}:{session.get('user_id') or 'anon'}"
 
 
+def has_history():
+    """True, wenn für das aktuelle Gerät/Login ein gespeicherter Verlauf mit
+    mindestens einer Nachricht existiert (für den Button "Neues Gespräch")."""
+    thread = thread_id()
+    checkpointer = get_checkpointer() if thread else None
+    if not checkpointer:
+        return False
+    try:
+        saved = checkpointer.get_tuple({"configurable": {"thread_id": thread}})
+    except Exception as e:  # noqa: BLE001
+        _logger.warning("Verlauf %s konnte nicht gelesen werden: %s", thread, e)
+        return False
+    return bool(saved and saved.checkpoint.get("channel_values", {}).get("messages"))
+
+
+def delete_history():
+    """Löscht den Verlauf des aktuellen Geräts/Logins vollständig ("Neues
+    Gespräch"). Gibt False zurück, wenn es keine Geräte-ID gibt oder die DB
+    nicht erreichbar ist."""
+    thread = thread_id()
+    checkpointer = get_checkpointer() if thread else None
+    if not checkpointer:
+        return False
+    try:
+        checkpointer.delete_thread(thread)
+    except Exception as e:  # noqa: BLE001
+        _logger.warning("Verlauf %s konnte nicht gelöscht werden: %s", thread, e)
+        return False
+    return True
+
+
 def compact_thread(checkpointer, thread):
     """Nur den letzten Checkpoint des Threads behalten."""
     try:

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
-import { apiGet, apiPost } from '../api/client'
+import { apiDelete, apiGet, apiPost } from '../api/client'
 import { getFingerprint } from '../api/fingerprint'
 import LoginForm from '../components/LoginForm'
 
@@ -13,13 +13,19 @@ function formatDuration(seconds) {
     return `${s} Sek.`
 }
 
+const WAITING_TEXT = 'Die KI wartet auf deine Frage ...'
+
 export default function HomePage() {
     const { user } = useOutletContext()
     const [models, setModels] = useState(null)
     const [model, setModel] = useState('')
     const [question, setQuestion] = useState('')
-    const [answer, setAnswer] = useState('Die KI wartet auf deine Frage ...')
+    const [answer, setAnswer] = useState(WAITING_TEXT)
     const [asking, setAsking] = useState(false)
+    // Der Assistent merkt sich frühere Fragen (Verlauf je Gerät/Login auf dem
+    // Server, services/assistant_memory.py) - "Neues Gespräch" löscht ihn.
+    const [hasHistory, setHasHistory] = useState(false)
+    const [resetting, setResetting] = useState(false)
     const [error, setError] = useState('')
     // Limit/Sperre vom Server (429/403, services/assistant_guard.py):
     // { message, banned, until } - until = Zeitpunkt (ms), ab dem wieder gefragt werden darf.
@@ -31,6 +37,7 @@ export default function HomePage() {
             .then((data) => {
                 setModels(data.models)
                 setModel(data.default_model)
+                setHasHistory(Boolean(data.has_history))
             })
             .catch((err) => setError(err.message))
         // Fingerprint schon vorab berechnen, damit die erste Frage nicht wartet.
@@ -66,6 +73,7 @@ export default function HomePage() {
             )
             setAnswer(data.answer)
             setModel(data.model)
+            setHasHistory(true)
         } catch (err) {
             if (err.status === 429 || err.status === 403) {
                 const retryAfter = Number(err.data?.retry_after) || 60
@@ -80,6 +88,21 @@ export default function HomePage() {
             }
         } finally {
             setAsking(false)
+        }
+    }
+
+    async function handleNewConversation() {
+        setResetting(true)
+        setError('')
+        try {
+            await apiDelete('/api/assistant/history')
+            setHasHistory(false)
+            setQuestion('')
+            setAnswer(WAITING_TEXT)
+        } catch (err) {
+            setError(err.message)
+        } finally {
+            setResetting(false)
         }
     }
 
@@ -153,13 +176,26 @@ export default function HomePage() {
                                     )}
                             </select>
                         </div>
-                        <button
-                            id="special-btn"
-                            type="submit"
-                            disabled={asking || !question.trim() || !!limit}
-                        >
-                            ✨ Anfrage
-                        </button>
+                        <div className="form-actions">
+                            <button
+                                id="special-btn"
+                                type="submit"
+                                style={{ flex: 1 }}
+                                disabled={asking || !question.trim() || !!limit}
+                            >
+                                ✨ Anfrage
+                            </button>
+                            <button
+                                type="button"
+                                className="subtle-btn"
+                                onClick={handleNewConversation}
+                                disabled={!hasHistory || asking || resetting}
+                                title="Bisherige Fragen vergessen und von vorn beginnen"
+                            >
+                                <i className="fa-solid fa-rotate-left" />
+                                Neues Gespräch
+                            </button>
+                        </div>
                     </form>
                     <div className="answer-wrap">
                         <p id="answer">{answer}</p>

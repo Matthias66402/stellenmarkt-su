@@ -2,7 +2,7 @@ from uuid import uuid4
 
 from flask import Blueprint, current_app, jsonify, request, session
 
-from services import assistant_guard
+from services import assistant_guard, assistant_memory
 from services.assistant_service import AVAILABLE_MODELS, DEFAULT_MODEL, ask_assistant
 
 # Längere Fragen treiben die Token-Kosten, ohne für Fragen zur Website nötig zu sein.
@@ -19,7 +19,7 @@ def get_assistant_info():
       - Assistant
     responses:
       200:
-        description: Liste der verfügbaren Modelle plus Standardmodell.
+        description: Liste der verfügbaren Modelle plus Standardmodell; has_history = es gibt einen gespeicherten Gesprächsverlauf.
         schema:
           type: object
           properties:
@@ -27,12 +27,31 @@ def get_assistant_info():
               type: array
               items: {type: string}
             default_model: {type: string}
+            has_history: {type: boolean}
     """
     # Geräte-ID für die Anfrage-Limits (services/assistant_guard.py) - landet im
     # ohnehin signierten Flask-Session-Cookie. Wer /ask ohne vorheriges Laden
     # der Seite aufruft (typisch für Bots), hat keine und wird hart gedrosselt.
     session.setdefault("device_id", uuid4().hex)
-    return jsonify(models=AVAILABLE_MODELS, default_model=DEFAULT_MODEL)
+    return jsonify(models=AVAILABLE_MODELS, default_model=DEFAULT_MODEL,
+                   has_history=assistant_memory.has_history())
+
+
+@assistant_api.route("/history", methods=["DELETE"])
+def delete_history():
+    """Gesprächsverlauf des Assistenten für dieses Gerät/Login löschen ("Neues Gespräch").
+    ---
+    tags:
+      - Assistant
+    responses:
+      200:
+        description: Verlauf gelöscht (deleted=false ohne Geräte-ID oder wenn die DB nicht erreichbar war).
+        schema:
+          type: object
+          properties:
+            deleted: {type: boolean}
+    """
+    return jsonify(deleted=assistant_memory.delete_history())
 
 
 @assistant_api.route("/ask", methods=["POST"])
