@@ -1,6 +1,16 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
+// Schriften und Tailwind lokal gebündelt statt von Google Fonts bzw. dem
+// Tailwind-CDN geladen: keine Übermittlung der Besucher-IP an Dritte (DSGVO),
+// strenge Content-Security-Policy möglich.
+import '@fontsource/plus-jakarta-sans/400.css'
+import '@fontsource/plus-jakarta-sans/500.css'
+import '@fontsource/plus-jakarta-sans/600.css'
+import '@fontsource/plus-jakarta-sans/700.css'
+import '@fontsource/sora/600.css'
+import '@fontsource/sora/700.css'
+import './tailwind.css'
 import App from './App.jsx'
 import HomePage from './pages/HomePage.jsx'
 import JobsPage from './pages/JobsPage.jsx'

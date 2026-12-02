@@ -20,6 +20,12 @@ services:
     volumes: !override
       - ./data:/app/data
 
+  # HSTS und Content-Security-Policy nur im Betrieb (proxy/haproxy.cfg).
+  proxy:
+    environment:
+      HSTS_ENABLED: "1"
+      CSP_ENABLED: "1"
+
   # Einmalig: Frontend bauen (frontend/dist, nicht in Git), beendet sich danach.
   frontend-build:
     image: node:20-alpine
