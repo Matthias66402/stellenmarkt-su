@@ -90,18 +90,28 @@ docker compose exec postgres psql -U <DB_USER> -d <DB_NAME> -c "UPDATE users SET
 
 ### Datenbank-Backup
 
-`backup_db.ps1` schreibt nach `backups/` (nicht in Git) einen Dump `stellenmarkt_<Zeitstempel>.sql` und ein ZIP mit `data/`, je die letzten 14 bleiben. Automatisch über die Windows-Aufgabe „stellenmarkt-su DB Backup“ (täglich 17:05, verpasste Termine werden nachgeholt, Log `backups/task_log.txt`); läuft der Container nicht, entsteht kein Backup.
+`backup_db.ps1` schreibt nach `backups/` (nicht in Git) einen Dump und ein ZIP mit `data/`, beide **mit [age](https://age-encryption.org) verschlüsselt** (`stellenmarkt_<Zeitstempel>.sql.age`, `…_data.zip.age`), je die letzten 14 bleiben. Klartext entsteht nur kurz im Temp-Ordner und wird sofort gelöscht. Ohne öffentlichen Schlüssel bricht das Skript ab, statt unverschlüsselt zu sichern. Automatisch über die Windows-Aufgabe „stellenmarkt-su DB Backup“ (täglich 17:05, verpasste Termine werden nachgeholt, Log `backups/task_log.txt`); läuft der Container nicht, entsteht kein Backup.
 
-PowerShell 5.1 zerstört Umlaute in der Ausgabe von `docker exec`, deshalb laufen Dump und Restore über `docker cp`. Befehle mit verschachtelten Anführungszeichen in Git Bash ausführen.
+- **Schlüssel:** Das Skript braucht nur den öffentlichen Schlüssel (`backups/age-recipient.txt` oder `BACKUP_AGE_RECIPIENT`). Der private Schlüssel liegt außerhalb des Projekts (`%USERPROFILE%\.stellenmarkt-backup\backup-key.txt`) und gehört zusätzlich an einen sicheren Ort (Passwort-Manager, USB-Stick). **Ohne ihn lassen sich die Backups nicht wiederherstellen.**
+- **PowerShell 5.1** zerstört Umlaute in der Ausgabe von `docker exec`, deshalb laufen Dump und Restore über `docker cp`. Befehle mit verschachtelten Anführungszeichen in Git Bash ausführen.
 
 ```powershell
+# Einrichtung auf einem neuen Rechner
+winget install FiloSottile.age
+age-keygen -o $env:USERPROFILE\.stellenmarkt-backup\backup-key.txt
+age-keygen -y $env:USERPROFILE\.stellenmarkt-backup\backup-key.txt > backups\age-recipient.txt
+
 # Restore (in eine leere DB; sonst vorher DROP SCHEMA public CASCADE; CREATE SCHEMA public;)
-docker cp backups\stellenmarkt_<Zeitstempel>.sql stellenmarkt_postgres:/tmp/restore.sql
+$key = "$env:USERPROFILE\.stellenmarkt-backup\backup-key.txt"
+age -d -i $key -o $env:TEMP\restore.sql backups\stellenmarkt_<Zeitstempel>.sql.age
+docker cp $env:TEMP\restore.sql stellenmarkt_postgres:/tmp/restore.sql
 docker exec stellenmarkt_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/restore.sql'
-Expand-Archive backups\stellenmarkt_<Zeitstempel>_data.zip -DestinationPath data -Force
+age -d -i $key -o $env:TEMP\data.zip backups\stellenmarkt_<Zeitstempel>_data.zip.age
+Expand-Archive $env:TEMP\data.zip -DestinationPath data -Force
+Remove-Item $env:TEMP\restore.sql, $env:TEMP\data.zip
 docker compose restart app   # db_init zieht fehlende Migrationen nach
 
-# Geplante Aufgabe auf einem neuen Rechner anlegen (im Projektordner)
+# Geplante Aufgabe anlegen (im Projektordner)
 $proj = (Get-Location).Path
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -Command `"& '$proj\backup_db.ps1' *>> '$proj\backups\task_log.txt'`""
 $trigger = New-ScheduledTaskTrigger -Daily -At '17:05'
