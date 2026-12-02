@@ -1,12 +1,18 @@
+import math
+
 from flask import Blueprint, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
 from db import DEFAULT_ROLE
+from services import bot_signals, login_guard
 from services.auth_service import log_in_user, log_out_user
 from services.pii_masking import invalidate_known_names
 
 auth_api = Blueprint("auth_api", __name__, url_prefix="/api/auth")
+
+# Vergleichs-Hash für unbekannte E-Mails (gleiche Rechenzeit wie bei echten Konten).
+_DUMMY_HASH = generate_password_hash("dummy-password-for-timing")
 
 
 def _session_user():
@@ -72,15 +78,35 @@ def login():
         description: E-Mail oder Passwort ist falsch.
         schema:
           $ref: '#/definitions/ErrorResponse'
+      429:
+        description: Zu viele Fehlversuche (Login-Bremse), siehe Retry-After.
+        schema:
+          $ref: '#/definitions/ErrorResponse'
     """
     data = request.get_json(silent=True) or {}
     email = (data.get("email") or "").strip()
     password = data.get("password") or ""
+    ip = bot_signals.client_ip(request.headers, request.remote_addr)
+
+    # Login-Bremse vor der Passwortprüfung (services/login_guard.py).
+    wait = login_guard.retry_after(email, ip)
+    if wait:
+        minutes = math.ceil(wait / 60)
+        response = jsonify(error=f"Zu viele Fehlversuche. Bitte in ca. {minutes} Minute(n) erneut versuchen.",
+                           retry_after=wait)
+        response.status_code = 429
+        response.headers["Retry-After"] = str(wait)
+        return response
 
     user = db.get_user_by_email(email)
-    if not user or not check_password_hash(user["password_hash"], password):
+    # Auch ohne passendes Konto einen Hash prüfen, damit die Antwortzeit nicht
+    # verrät, ob die E-Mail registriert ist.
+    password_ok = check_password_hash(user["password_hash"] if user else _DUMMY_HASH, password)
+    if not user or not password_ok:
+        login_guard.record_failure(email, ip)
         return jsonify(error="E-Mail oder Passwort ist falsch."), 401
 
+    login_guard.record_success(email)
     log_in_user(user)
     return jsonify(user=_session_user())
 

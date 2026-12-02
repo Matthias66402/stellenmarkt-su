@@ -48,4 +48,7 @@ from models import (
     create_assistant_bans,
     purge_assistant_guard_data,
     db_now,
+    record_login_failure,
+    login_failure_times,
+    clear_login_failures,
 )

@@ -348,5 +348,21 @@ def init_db():
                     reason VARCHAR(200)
                 )
             """)
+
+            # Fehlgeschlagene Anmeldungen für die Login-Bremse (services/login_guard.py),
+            # E-Mail nur als HMAC, nach einem Tag gelöscht.
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS login_failures (
+                    id SERIAL PRIMARY KEY,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    account_key VARCHAR(64) NOT NULL,
+                    ip VARCHAR(64) NOT NULL
+                )
+            """)
+            for column in ("account_key", "ip"):
+                cur.execute(
+                    f"CREATE INDEX IF NOT EXISTS login_failures_{column}_idx "
+                    f"ON login_failures ({column}, created_at)"
+                )
     finally:
         conn.close()
