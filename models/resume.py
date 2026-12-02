@@ -2,7 +2,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, func, or_, select
 
 from models.base import Base, MIN_MATCH_SIMILARITY, get_session, to_dict
-from models.user import User
+from models.user import User, visible_candidate_ids
 
 
 class Resume(Base):
@@ -83,6 +83,8 @@ def find_matching_resumes(embedding, top_k=5, min_similarity=MIN_MATCH_SIMILARIT
             select(Resume.id, Resume.user_id, Resume.created_at, Resume.target_job_id, Resume.document_link,
                    (1 - distance).label("similarity"))
             .where(Resume.deleted.is_(False))
+            # Nur Personen, die der Anzeige für Stellenanbieter zugestimmt haben.
+            .where(Resume.user_id.in_(visible_candidate_ids()))
             .where(or_(Resume.target_job_id.is_(None), Resume.target_job_id == job_id))
             .where(Resume.embedding.isnot(None))
             .where(1 - distance >= min_similarity)

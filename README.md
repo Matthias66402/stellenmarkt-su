@@ -11,8 +11,8 @@ Abgeleitet von `AiProject` und parallel dazu lauffähig (eigene Container-Namen 
   - `user`: Bewerber:in, Standard bei jeder Registrierung.
   - `customer`: genau einem Stellenanbieter zugeordnet (`users.customer_id`), bearbeitet nur dessen Datensatz und Stellen.
   - `admin`: voller Schreibzugriff.
-- **Nutzer** (`/users`, `admin`, lesend `customer`): anlegen, bearbeiten, Rolle und Stellenanbieter zuweisen; Detailseite mit Lebensläufen.
-- **Eigener Lebenslauf** (`/resumes`, `user`): Versionen ansehen, herunterladen, löschen, passende Stellen; neu per KI oder Upload (PDF, .docx, .odt). Zuschneiden auf eine Stelle und Motivationsschreiben siehe [unten](#lebenslauf-auf-eine-stelle-zuschneiden).
+- **Nutzer** (`/users`, `admin`, lesend `customer` – dort nur Bewerber:innen mit Einwilligung): anlegen, bearbeiten, Rolle und Stellenanbieter zuweisen; Detailseite mit Lebensläufen.
+- **Eigener Lebenslauf** (`/resumes`, `user`): Versionen ansehen, herunterladen, löschen, passende Stellen; neu per KI oder Upload (PDF, .docx, .odt). Schalter „Sichtbarkeit für Stellenanbieter“ (Einwilligung, Standard aus). Zuschneiden auf eine Stelle und Motivationsschreiben siehe [unten](#lebenslauf-auf-eine-stelle-zuschneiden).
 - **Stellen** (`/jobs`): Liste mit Status-Chips, Suche, Filtern („Anzeigen“ je Rolle, „Entfernung“ für `user`) und Matching-Markierung („Passt zu dir · NN %“ bzw. „N passende Kandidat:innen“). Anlegen optional per Dokument-Upload, die KI befüllt Position, PLZ und Stadt. Detailseite `/jobs/<id>/edit` mit „Passende Kandidat:innen“ bzw. „Lebenslauf anpassen“.
 - **Stellenanbieter** (`/customers`): Unternehmen mit Adresse und ihren Stellen.
 - **Tools** (`admin`): KI erzeugt Lebenslauf bzw. Stellenangebot als PDF (WeasyPrint).
@@ -98,7 +98,7 @@ Register-ScheduledTask -TaskName 'stellenmarkt-su DB Backup' -Action $action -Tr
 
 ### Tests und CI
 
-- **Unit-Tests:** `python -m unittest discover tests`, ohne DB, Langfuse und echte API-Keys (fehlt `OPENAI_API_KEY`, setzen die Tests einen Platzhalter). `test_pii_masking.py` prüft die Log-Maskierung, `test_assistant_output.py` die Ausgabeschutzschicht des Assistenten.
+- **Unit-Tests:** `python -m unittest discover tests`, ohne DB, Langfuse und echte API-Keys (fehlt `OPENAI_API_KEY`, setzen die Tests einen Platzhalter). `test_pii_masking.py` prüft die Log-Maskierung, `test_assistant_output.py` die Ausgabeschutzschicht des Assistenten, `test_permissions.py` die Sichtbarkeit von Bewerber:innen.
 - **CI** (`.github/workflows/main.yml`): Syntaxcheck, Unit-Tests, Smoke-Test (`import app` gegen Postgres) und Docker-Build.
 - **Red-Team-Tests** des Assistenten: siehe [Sicherheit](#red-team-tests).
 
@@ -210,6 +210,7 @@ Rolle `user`, Stellen-Detailseite, Feld „Lebenslauf anpassen“:
 ### Rollen und Rechte
 
 - **Serverseitig geprüft** (`services/permissions.py`), nicht nur in der Oberfläche: `customer` bearbeitet nur den eigenen Stellenanbieter und dessen Stellen, Nutzerprofile und Lebensläufe lesen nur `admin` und `customer`.
+- **Sichtbarkeit nur mit Einwilligung** (DSGVO Art. 6/7/25): Bewerber:innen erscheinen für Stellenanbieter nur, wenn sie in „Meine Lebensläufe“ zugestimmt haben (`users.visible_to_employers`, Zeitpunkt in `visible_consent_at`, Standard aus, jederzeit widerrufbar über `PUT /api/users/me/visibility`). Die Regel steckt zentral in `visible_candidate_ids()` (`models/user.py`, für Kandidatenlisten, -zahlen, Statistik, Filter und die Personensuche des Assistenten) und `candidate_visible()` (Nutzerprofil, „Warum passt das?“). Ohne Einwilligung antworten Profil und Begründung mit 404. Admins sehen die Nutzerliste vollständig, im Matching aber ebenfalls nur Personen mit Einwilligung.
 - **Login:** Passwörter gehasht, Session-Cookie, TLS über HAProxy. Jede Registrierung bekommt die Rolle `user`.
 - **PDF-Erzeugung:** Das HTML für zugeschnittene Lebensläufe kommt vom Client zurück. `write_html_as_pdf()` rendert deshalb ohne erlaubte Protokolle, externe Ressourcen werden nie abgerufen (WeasyPrint `~=70.0`).
 

@@ -41,6 +41,10 @@ _JOB_COLUMNS = {
 _USER_COLUMNS = {
     "zip": "VARCHAR(10)",
     "city": "VARCHAR(100)",
+    # Einwilligung (DSGVO Art. 6 Abs. 1a/Art. 7), für Stellenanbieter sichtbar
+    # zu sein - Standard nein, jederzeit widerrufbar (models/user.py).
+    "visible_to_employers": "BOOLEAN NOT NULL DEFAULT FALSE",
+    "visible_consent_at": "TIMESTAMP",
 }
 
 _RESUME_COLUMNS = {

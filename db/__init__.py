@@ -10,6 +10,7 @@ from models import (
     create_user,
     update_user,
     update_user_role,
+    set_visible_to_employers,
     list_customers,
     count_customers,
     get_customer,

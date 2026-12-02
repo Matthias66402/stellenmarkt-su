@@ -32,6 +32,20 @@ def user_read_permission():
     return session.get("user_role") in ("admin", "customer")
 
 
+def candidate_visible(user):
+    """True, wenn der eingeloggte Nutzer das Profil (inkl. Lebensläufe) von
+    user sehen darf: Admins und die Person selbst immer, 'customer' nur
+    Personen der Rolle 'user', die der Anzeige für Stellenanbieter zugestimmt
+    haben (users.visible_to_employers, gleiche Regel wie
+    models.user.visible_candidate_ids())."""
+    if not user:
+        return False
+    role = session.get("user_role")
+    if role == "admin" or session.get("user_id") == user["id"]:
+        return True
+    return role == "customer" and user.get("role") == "user" and bool(user.get("visible_to_employers"))
+
+
 def customer_management_permission(customer_id):
     """True, wenn der eingeloggte Nutzer diesen Stellenanbieter anlegen/bearbeiten/
     löschen darf: Admins immer, Nutzer mit Rolle 'customer' nur den ihnen

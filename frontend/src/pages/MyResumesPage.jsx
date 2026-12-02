@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { API_BASE, apiDelete, apiGet, apiPost } from '../api/client'
+import { API_BASE, apiDelete, apiGet, apiPost, apiPut } from '../api/client'
 import { useConfirm } from '../components/ConfirmProvider'
 import DetailHeader from '../components/DetailHeader'
 import { formatDate } from '../components/JobTable'
@@ -20,10 +20,35 @@ export default function MyResumesPage() {
     const [uploading, setUploading] = useState(false)
     const [uploadFile, setUploadFile] = useState(null)
     const [dragOver, setDragOver] = useState(false)
+    // Einwilligung, für Stellenanbieter sichtbar zu sein (Standard nein,
+    // PUT /api/users/me/visibility, jederzeit widerrufbar).
+    const [visible, setVisible] = useState(false)
+    const [savingVisible, setSavingVisible] = useState(false)
+
+    async function handleVisibleChange(e) {
+        const next = e.target.checked
+        setSavingVisible(true)
+        setError('')
+        setMessage('')
+        try {
+            const data = await apiPut('/api/users/me/visibility', { visible: next })
+            setVisible(data.visible_to_employers)
+            setMessage(
+                data.visible_to_employers
+                    ? 'Stellenanbieter können dein Profil und deine Lebensläufe jetzt sehen.'
+                    : 'Dein Profil ist für Stellenanbieter nicht mehr sichtbar.',
+            )
+        } catch (err) {
+            setError(err.message)
+        } finally {
+            setSavingVisible(false)
+        }
+    }
 
     const loadList = useCallback((selectId) => {
         apiGet('/api/resumes')
             .then((data) => {
+                setVisible(Boolean(data.visible_to_employers))
                 setResumes(data.resumes)
                 const fallbackId = data.resumes[0]?.id ?? null
                 setSelectedId(selectId ?? fallbackId)
@@ -168,6 +193,26 @@ export default function MyResumesPage() {
 
             <div className="detail-layout">
                 <div className="detail-main detail-stack">
+                    <section className="detail-card">
+                        <h2>Sichtbarkeit für Stellenanbieter</h2>
+                        <label className="consent-toggle">
+                            <input
+                                type="checkbox"
+                                checked={visible}
+                                disabled={savingVisible}
+                                onChange={handleVisibleChange}
+                            />{' '}
+                            Stellenanbieter dürfen mein Profil und meine
+                            Lebensläufe sehen
+                        </label>
+                        <p className="side-empty">
+                            Freiwillig und jederzeit widerrufbar. Ohne dein
+                            Häkchen erscheinst du nicht in den Kandidatenlisten,
+                            der Personensuche oder der Nutzerliste der
+                            Stellenanbieter. Passende Stellen siehst du in
+                            jedem Fall.
+                        </p>
+                    </section>
                     <section className="detail-card">
                         <h2>Lebenslauf</h2>
                         {resumes.length === 0 ? (

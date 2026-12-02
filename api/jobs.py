@@ -6,7 +6,7 @@ import db
 from services import match_explanation_service
 from services.ai_clients import openai_client
 from services.match_profile_service import PROFILE_VERSION, job_profile_input, profile_and_embed
-from services.permissions import job_management_permission, own_customer_for_session
+from services.permissions import candidate_visible, job_management_permission, own_customer_for_session
 
 jobs_api = Blueprint("jobs_api", __name__, url_prefix="/api/jobs")
 
@@ -344,6 +344,9 @@ def match_explanation(job_id, resume_id):
     is_own_resume = session.get("user_id") is not None and resume["user_id"] == session.get("user_id")
     if not (permission == "admin" or permission == job["customer_id"] or is_own_resume):
         return jsonify(error="Nicht berechtigt."), 403
+    # Stellenanbieter nur für Personen mit Einwilligung (wie die Trefferliste).
+    if not candidate_visible(db.get_user(resume["user_id"])):
+        return jsonify(error="Nicht gefunden."), 404
 
     if not (job.get("match_profile") and resume.get("match_profile")):
         return jsonify(error="Für diesen Treffer liegt noch kein Matching-Profil vor."), 409

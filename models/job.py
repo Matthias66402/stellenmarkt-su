@@ -5,6 +5,7 @@ from sqlalchemy.orm import aliased
 from models.base import Base, MIN_MATCH_SIMILARITY, escape_like, get_session, to_dict
 from models.customer import Customer
 from models.resume import Resume
+from models.user import visible_candidate_ids
 
 
 class Job(Base):
@@ -46,6 +47,9 @@ def _match_filter(user_id=None, min_similarity=MIN_MATCH_SIMILARITY):
                        or_(Resume.target_job_id.is_(None), Resume.target_job_id == matched.id))
     if user_id is not None:
         resume_cond = and_(resume_cond, Resume.user_id == user_id)
+    else:
+        # Sicht der Stellenanbieter: nur Personen mit Einwilligung.
+        resume_cond = and_(resume_cond, Resume.user_id.in_(visible_candidate_ids()))
     stmt = (
         select(matched.id)
         .join(Resume, resume_cond)
@@ -145,6 +149,9 @@ def count_active_matches(customer_id=None, user_id=None, min_similarity=MIN_MATC
             stmt = stmt.where(Job.customer_id == customer_id)
         if user_id:
             stmt = stmt.where(Resume.user_id == user_id)
+        else:
+            # Sicht der Stellenanbieter/Admins: nur Personen mit Einwilligung.
+            stmt = stmt.where(Resume.user_id.in_(visible_candidate_ids()))
         return session.scalar(stmt)
 
 
@@ -270,6 +277,7 @@ def job_match_counts(job_ids, min_similarity=MIN_MATCH_SIMILARITY):
         stmt = (
             select(Job.id, func.count(func.distinct(Resume.user_id)).label("matches"))
             .join(Resume, and_(Resume.deleted.is_(False), Resume.embedding.isnot(None),
+                               Resume.user_id.in_(visible_candidate_ids()),
                                or_(Resume.target_job_id.is_(None), Resume.target_job_id == Job.id)))
             .where(Job.id.in_(job_ids), Job.embedding.isnot(None))
             .where(similarity >= min_similarity)

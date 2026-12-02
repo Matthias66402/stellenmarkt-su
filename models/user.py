@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, func, select
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, false, func, select
 
 from models.base import Base, get_session, to_dict
 
@@ -21,14 +21,42 @@ class User(Base):
     zip = Column(String(10))
     city = Column(String(100))
     customer_id = Column(Integer, ForeignKey("customers.id"))
+    # Einwilligung, für Stellenanbieter sichtbar zu sein (Kandidatenlisten,
+    # Personensuche, Nutzerprofil) - Standard nein, siehe visible_candidate_ids().
+    visible_to_employers = Column(Boolean, nullable=False, server_default=false())
+    visible_consent_at = Column(DateTime)
     created_at = Column(DateTime, nullable=False, server_default=func.current_timestamp())
     updated_at = Column(DateTime, nullable=False, server_default=func.current_timestamp())
 
 
-def list_users():
+def visible_candidate_ids():
+    """Subquery der Nutzer, die Stellenanbietern angezeigt werden dürfen:
+    Rolle 'user' mit Einwilligung. Alle Abfragen, die Stellenanbietern
+    Personen zeigen oder zählen (find_matching_resumes, job_match_counts,
+    count_active_matches, Filter 'mit passenden Kandidat:innen'), schränken
+    damit ein - ohne Einwilligung taucht niemand auf, auch nicht für Admins
+    im Matching (Datenschutz durch Voreinstellung, DSGVO Art. 25)."""
+    return select(User.id).where(User.role == "user", User.visible_to_employers.is_(True))
+
+
+def set_visible_to_employers(user_id, visible):
+    """Einwilligung erteilen (Zeitpunkt wird gespeichert) oder widerrufen."""
     with get_session() as session:
-        users = session.scalars(select(User).order_by(User.last_name, User.first_name)).all()
-        return [to_dict(u) for u in users]
+        user = session.get(User, user_id)
+        if user is None:
+            return
+        user.visible_to_employers = bool(visible)
+        user.visible_consent_at = func.current_timestamp() if visible else None
+
+
+def list_users(visible_candidates_only=False):
+    """visible_candidates_only: nur Nutzer aus visible_candidate_ids() (Sicht
+    der Stellenanbieter auf die Nutzerliste)."""
+    with get_session() as session:
+        stmt = select(User).order_by(User.last_name, User.first_name)
+        if visible_candidates_only:
+            stmt = stmt.where(User.id.in_(visible_candidate_ids()))
+        return [to_dict(u) for u in session.scalars(stmt).all()]
 
 
 def list_user_names():

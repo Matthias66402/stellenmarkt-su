@@ -3,12 +3,12 @@ from werkzeug.security import generate_password_hash
 
 import db
 from db import DEFAULT_ROLE, ROLES
-from services.permissions import job_management_permission, user_read_permission
+from services.permissions import candidate_visible, job_management_permission, user_read_permission
 from services.pii_masking import invalidate_known_names
 
 users_api = Blueprint("users_api", __name__, url_prefix="/api/users")
 
-_DATE_FIELDS = ("created_at", "updated_at")
+_DATE_FIELDS = ("created_at", "updated_at", "visible_consent_at")
 
 
 def _serialize_dates(row):
@@ -64,8 +64,9 @@ def list_users():
     """
     if not user_read_permission():
         return jsonify(error="Nicht berechtigt - Bitte kontaktieren Sie uns für weitere Informationen."), 403
+    # 'customer' sieht nur Bewerber:innen, die der Anzeige zugestimmt haben.
     return jsonify(
-        users=[_serialize_user(u) for u in db.list_users()],
+        users=[_serialize_user(u) for u in db.list_users(visible_candidates_only=not _is_admin())],
         roles=ROLES,
         customers=[_serialize_dates(dict(c)) for c in db.list_customers()],
     )
@@ -171,7 +172,8 @@ def get_user(user_id):
         return jsonify(error="Nicht berechtigt - Bitte kontaktieren Sie uns für weitere Informationen."), 403
 
     user = db.get_user(user_id)
-    if not user:
+    # Ohne Einwilligung wie nicht vorhanden - verrät nicht, ob es die Person gibt.
+    if not user or not candidate_visible(user):
         return jsonify(error="Nicht gefunden."), 404
 
     resumes = db.list_resumes_for_user(user_id)
@@ -210,6 +212,42 @@ def _matching_job(job_id, user_id, resumes):
         "id": job["id"], "position": job["position"], "city": job["city"],
         "customer_name": job["customer_name"], "resume_id": best_resume_id, "similarity": best_similarity,
     }
+
+
+@users_api.route("/me/visibility", methods=["PUT"])
+def update_my_visibility():
+    """Einwilligung, für Stellenanbieter sichtbar zu sein, erteilen oder
+    widerrufen (nur Rolle 'user', nur für sich selbst).
+    ---
+    tags:
+      - Users
+    security:
+      - sessionAuth: []
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required: [visible]
+          properties:
+            visible: {type: boolean}
+    responses:
+      200:
+        description: Neuer Stand der Einwilligung.
+      403:
+        description: Nicht angemeldet oder nicht Rolle user.
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+    """
+    if session.get("user_role") != "user" or not session.get("user_id"):
+        return jsonify(error="Nicht berechtigt."), 403
+    data = request.get_json(silent=True) or {}
+    db.set_visible_to_employers(session["user_id"], data.get("visible") is True)
+    user = db.get_user(session["user_id"])
+    consent_at = user["visible_consent_at"]
+    return jsonify(visible_to_employers=user["visible_to_employers"],
+                   visible_consent_at=consent_at.isoformat() if consent_at else None)
 
 
 @users_api.route("/<int:user_id>", methods=["PUT"])
