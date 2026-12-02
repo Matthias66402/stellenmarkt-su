@@ -62,7 +62,10 @@ def list_resumes():
             resume["job_similarity"] = db.job_similarity(job_id, row.get("embedding"))
         resumes.append(resume)
     user = db.get_user(user_id) or {}
-    return jsonify(resumes=resumes, visible_to_employers=bool(user.get("visible_to_employers")))
+    consent_at = user.get("visible_consent_at")
+    return jsonify(resumes=resumes,
+                   visible_to_employers=bool(user.get("visible_to_employers")),
+                   visible_consent_at=consent_at.isoformat() if consent_at else None)
 
 
 @resumes_api.route("/<int:resume_id>", methods=["GET"])

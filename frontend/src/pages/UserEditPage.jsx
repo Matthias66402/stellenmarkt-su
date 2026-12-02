@@ -12,6 +12,7 @@ import { formatDate } from '../components/JobTable'
 import MatchExplanation from '../components/MatchExplanation'
 import ResumeViewerWindow from '../components/ResumeViewerWindow'
 import UserForm from '../components/UserForm'
+import VisibilityConsent from '../components/VisibilityConsent'
 
 export default function UserEditPage() {
     const { user, refreshUser } = useOutletContext()
@@ -118,43 +119,64 @@ export default function UserEditPage() {
             />
 
             <div className="detail-layout">
-                <section className="detail-card detail-main">
-                    <h2>{isProfile ? 'Meine Daten' : 'Nutzerdaten'}</h2>
-                    {isProfile || isAdmin ? (
-                        <UserForm
-                            key={u.id}
-                            roles={listData?.roles ?? []}
-                            customers={listData?.customers ?? []}
-                            initial={u}
-                            roleOnly={!isProfile && u.id !== user.id}
-                            hideRole={isProfile}
-                            onSubmit={handleSave}
-                            submitLabel="Speichern"
+                <div className="detail-main detail-stack">
+                    <section className="detail-card">
+                        <h2>{isProfile ? 'Meine Daten' : 'Nutzerdaten'}</h2>
+                        {isProfile || isAdmin ? (
+                            <UserForm
+                                key={u.id}
+                                roles={listData?.roles ?? []}
+                                customers={listData?.customers ?? []}
+                                initial={u}
+                                roleOnly={!isProfile && u.id !== user.id}
+                                hideRole={isProfile}
+                                onSubmit={handleSave}
+                                submitLabel="Speichern"
+                            />
+                        ) : (
+                            <div className="entity-view">
+                                <div>
+                                    <label>Name</label>
+                                    <p>
+                                        {u.first_name} {u.last_name} (
+                                        {u.short_name})
+                                    </p>
+                                </div>
+                                <div>
+                                    <label>E-Mail</label>
+                                    <p>{u.email}</p>
+                                </div>
+                                <div>
+                                    <label>Rolle</label>
+                                    <p>{u.role}</p>
+                                </div>
+                                <div>
+                                    <label>PLZ / Stadt</label>
+                                    <p>{place || '-'}</p>
+                                </div>
+                            </div>
+                        )}
+                    </section>
+
+                    {/* Einwilligung zur Sichtbarkeit: im eigenen Profil änderbar
+                    (nur Rolle 'user'), für Admins als Status sichtbar. */}
+                    {isProfile && u.role === 'user' && (
+                        <VisibilityConsent
+                            visible={u.visible_to_employers}
+                            consentAt={u.visible_consent_at}
                         />
-                    ) : (
-                        <div className="entity-view">
-                            <div>
-                                <label>Name</label>
-                                <p>
-                                    {u.first_name} {u.last_name} (
-                                    {u.short_name})
-                                </p>
-                            </div>
-                            <div>
-                                <label>E-Mail</label>
-                                <p>{u.email}</p>
-                            </div>
-                            <div>
-                                <label>Rolle</label>
-                                <p>{u.role}</p>
-                            </div>
-                            <div>
-                                <label>PLZ / Stadt</label>
-                                <p>{place || '-'}</p>
-                            </div>
-                        </div>
                     )}
-                </section>
+                    {!isProfile && isAdmin && u.role === 'user' && (
+                        <section className="detail-card">
+                            <h2>Sichtbarkeit für Stellenanbieter</h2>
+                            <p className="side-empty">
+                                {u.visible_to_employers
+                                    ? `Sichtbar – Einwilligung erteilt am ${formatDate(u.visible_consent_at)}.`
+                                    : 'Nicht sichtbar – keine Einwilligung. Nur der Nutzer selbst kann sie erteilen.'}
+                            </p>
+                        </section>
+                    )}
+                </div>
 
                 <aside className="detail-aside">
                     <section className="side-panel">
