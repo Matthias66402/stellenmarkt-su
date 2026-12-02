@@ -291,6 +291,10 @@ export default function App() {
             <main className="app-main">
                 <Outlet context={{ user, refreshUser }} />
             </main>
+            <footer className="app-footer">
+                <Link to="/impressum">Impressum</Link>
+                <Link to="/datenschutz">Datenschutz</Link>
+            </footer>
         </ConfirmProvider>
     )
 }

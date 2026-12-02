@@ -24,6 +24,7 @@ import ToolJobofferPage from './pages/ToolJobofferPage.jsx'
 import MyResumesPage from './pages/MyResumesPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
+import { ImprintPage, PrivacyPage } from './pages/LegalPages.jsx'
 
 ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
@@ -52,6 +53,8 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                     <Route path="profile" element={<UserEditPage />} />
                     <Route path="login" element={<LoginPage />} />
                     <Route path="register" element={<RegisterPage />} />
+                    <Route path="impressum" element={<ImprintPage />} />
+                    <Route path="datenschutz" element={<PrivacyPage />} />
                 </Route>
             </Routes>
         </BrowserRouter>

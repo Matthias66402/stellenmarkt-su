@@ -23,6 +23,7 @@ from api.assistant import assistant_api
 from api.customers import customers_api
 from api.users import users_api
 from api.tools import tools_api
+from api.legal import legal_api, legal_info
 from api.resumes import resumes_api
 
 load_dotenv()
@@ -147,6 +148,12 @@ app.register_blueprint(customers_api)
 app.register_blueprint(users_api)
 app.register_blueprint(tools_api)
 app.register_blueprint(resumes_api)
+app.register_blueprint(legal_api)
+
+# Im Betrieb ohne vollständige Betreiberangaben (Impressum/Datenschutzerklärung) warnen.
+if not _dev_mode and legal_info()["missing"]:
+    app.logger.warning("Impressum/Datenschutzerklärung unvollständig, fehlende Angaben in der .env: %s",
+                       ", ".join(legal_info()["missing"]))
 db.init_db()
 
 # Kurzbeschreibung je Seite der React-Oberfläche für den KI-Assistenten. Anders
@@ -167,6 +174,8 @@ REACT_PAGES = [
     ("/profile", "Eigenes Profil: jeder eingeloggte Nutzer kann hier seine eigenen Daten inkl. Passwort ändern, die Rolle ist nicht sichtbar. Die hier hinterlegte PLZ ist der Ausgangspunkt für die Auswahl 'Entfernung' in der Stellenangebote-Liste. Erreichbar über das Konto-Menü (Nutzername oben rechts) -> 'Bearbeiten', direkt über 'Abmelden'"),
     ("/tools/resume", "Lebenslauf für einen bestehenden, per Auswahlliste gewählten Nutzer generieren (immer mit dessen echtem Namen; der Wohnort wird nur übernommen, wenn bei ihm PLZ und Stadt hinterlegt sind, sonst frei erfunden). Nur für Admins, erreichbar über das Konto-Menü (Nutzername oben rechts) in der Navigation"),
     ("/tools/joboffer", "Stellenangebot für einen per Auswahlliste gewählten Stellenanbieter generieren; legt dabei automatisch auch einen passenden Eintrag unter 'Stellenangebote' an. Nur für Admins, erreichbar über das Konto-Menü (Nutzername oben rechts) in der Navigation"),
+    ("/impressum", "Impressum: Anbieterkennzeichnung (Betreiber, Anschrift, Kontakt), verlinkt in der Fußzeile jeder Seite"),
+    ("/datenschutz", "Datenschutzerklärung: welche Daten die Website wofür verarbeitet (Konto, Lebensläufe, Matching, KI-Assistent, Missbrauchsschutz), KI-Dienste (OpenAI, Groq, Langfuse), Speicherdauer und Rechte der Nutzer; verlinkt in der Fußzeile jeder Seite und bei der Registrierung"),
     ("/resumes", "Eigene Lebensläufe des eingeloggten Nutzers ansehen: der neueste eingebettet (PDF direkt, andere Formate als Download-Link), per Auswahlliste sind auch ältere Versionen abrufbar, inkl. Löschen. Auf eine Stelle angepasste Versionen heißen dort '... angepasst für <Stelle>'. Darunter die zur gewählten Version passenden, heute gültigen Stellenangebote mit Ähnlichkeit in Prozent (bei einer angepassten Version nur ihre Zielstelle). Unter jedem Treffer öffnet 'Warum passt das?' eine kurze KI-Begründung: ein Satz zur Einschätzung, darunter 'Passt' (Übereinstimmungen) und 'Fehlt' (Anforderungen der Stelle, die der Lebenslauf nicht abdeckt). Neue Lebensläufe entweder per KI generieren lassen oder eine eigene Datei (PDF, .docx, .odt) hochladen - beides wird für die Stellen-Empfehlung vektorisiert. Nur für eingeloggte Nutzer mit Rolle 'user', erreichbar über das Konto-Menü oben rechts in der Navigation"),
 ]
 

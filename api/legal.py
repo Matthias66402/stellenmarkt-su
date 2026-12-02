@@ -1,0 +1,41 @@
+"""Betreiberangaben für Impressum und Datenschutzerklärung (React-Seiten
+/impressum und /datenschutz). Die Angaben stehen in der .env (LEGAL_*), damit
+jede Installation ihre eigenen hat und nichts davon im Code steht."""
+import os
+
+from flask import Blueprint, jsonify
+
+legal_api = Blueprint("legal_api", __name__, url_prefix="/api/legal")
+
+# Feld -> (Umgebungsvariable, Pflichtangabe für Impressum/Datenschutzerklärung)
+LEGAL_FIELDS = {
+    "operator": ("LEGAL_OPERATOR", True),             # Name bzw. Firma inkl. Rechtsform
+    "representative": ("LEGAL_REPRESENTATIVE", False),  # Vertretungsberechtigte Person (bei Firmen)
+    "street": ("LEGAL_STREET", True),
+    "zip_city": ("LEGAL_ZIP_CITY", True),
+    "email": ("LEGAL_EMAIL", True),
+    "phone": ("LEGAL_PHONE", False),
+    "register": ("LEGAL_REGISTER", False),            # z.B. "Amtsgericht Oldenburg, HRB 12345"
+    "vat_id": ("LEGAL_VAT_ID", False),
+    "dpo": ("LEGAL_DPO", False),                      # Datenschutzbeauftragte:r (Name + Kontakt), falls benannt
+    "hosting": ("LEGAL_HOSTING", False),              # Hosting-Anbieter, falls nicht selbst betrieben
+}
+
+
+def legal_info():
+    info = {key: (os.environ.get(var) or "").strip() or None for key, (var, _) in LEGAL_FIELDS.items()}
+    info["missing"] = [var for key, (var, required) in LEGAL_FIELDS.items() if required and not info[key]]
+    return info
+
+
+@legal_api.route("", methods=["GET"])
+def get_legal():
+    """Betreiberangaben für Impressum und Datenschutzerklärung.
+    ---
+    tags:
+      - Legal
+    responses:
+      200:
+        description: Angaben aus LEGAL_* der .env; missing listet fehlende Pflichtangaben.
+    """
+    return jsonify(legal_info())

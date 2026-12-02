@@ -1,0 +1,268 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { apiGet } from '../api/client'
+import DetailHeader from '../components/DetailHeader'
+
+// Impressum (§ 5 DDG) und Datenschutzerklärung (Art. 13 DSGVO). Die
+// Betreiberangaben kommen aus der .env (LEGAL_*, GET /api/legal, api/legal.py);
+// fehlende Angaben erscheinen als deutlich markierter Platzhalter.
+// Inhalt vor dem Start rechtlich prüfen lassen - siehe README, Abschnitt Sicherheit.
+
+const STAND = '02.12.2026'
+
+function useLegal() {
+    const [legal, setLegal] = useState(null)
+    useEffect(() => {
+        apiGet('/api/legal')
+            .then(setLegal)
+            .catch(() => setLegal({ missing: ['LEGAL_*'] }))
+    }, [])
+    return legal
+}
+
+function Value({ legal, field, envName }) {
+    const value = legal?.[field]
+    if (value) return value
+    return <mark className="legal-missing">[{envName} in der .env eintragen]</mark>
+}
+
+function Operator({ legal }) {
+    return (
+        <p>
+            <Value legal={legal} field="operator" envName="LEGAL_OPERATOR" />
+            <br />
+            {legal?.representative && (
+                <>
+                    Vertreten durch: {legal.representative}
+                    <br />
+                </>
+            )}
+            <Value legal={legal} field="street" envName="LEGAL_STREET" />
+            <br />
+            <Value legal={legal} field="zip_city" envName="LEGAL_ZIP_CITY" />
+            <br />
+            E-Mail: <Value legal={legal} field="email" envName="LEGAL_EMAIL" />
+            {legal?.phone && (
+                <>
+                    <br />
+                    Telefon: {legal.phone}
+                </>
+            )}
+        </p>
+    )
+}
+
+function MissingNotice({ legal }) {
+    if (!legal?.missing?.length) return null
+    return (
+        <p className="form-error">
+            Unvollständig: Es fehlen Pflichtangaben ({legal.missing.join(', ')}).
+        </p>
+    )
+}
+
+export function ImprintPage() {
+    const legal = useLegal()
+    return (
+        <div className="detail-page legal-page">
+            <DetailHeader title="Impressum" />
+            <MissingNotice legal={legal} />
+            <section className="detail-card">
+                <h2>Angaben gemäß § 5 DDG</h2>
+                <Operator legal={legal} />
+                {legal?.register && <p>Registereintrag: {legal.register}</p>}
+                {legal?.vat_id && (
+                    <p>Umsatzsteuer-Identifikationsnummer gemäß § 27a UStG: {legal.vat_id}</p>
+                )}
+                <h2>Verantwortlich für den Inhalt</h2>
+                <p>
+                    {legal?.representative || (
+                        <Value legal={legal} field="operator" envName="LEGAL_OPERATOR" />
+                    )}
+                    , Anschrift wie oben.
+                </p>
+                <h2>Stellenangebote</h2>
+                <p>
+                    Für Inhalt und Richtigkeit der Stellenangebote sind die jeweiligen
+                    Stellenanbieter verantwortlich.
+                </p>
+                <p>
+                    Hinweise zum Datenschutz: <Link to="/datenschutz">Datenschutzerklärung</Link>
+                </p>
+            </section>
+        </div>
+    )
+}
+
+export function PrivacyPage() {
+    const legal = useLegal()
+    return (
+        <div className="detail-page legal-page">
+            <DetailHeader title="Datenschutzerklärung" meta={<span>Stand: {STAND}</span>} />
+            <MissingNotice legal={legal} />
+            <section className="detail-card">
+                <h2>1. Verantwortlicher</h2>
+                <Operator legal={legal} />
+                {legal?.dpo && <p>Datenschutzbeauftragte:r: {legal.dpo}</p>}
+
+                <h2>2. Kurz gesagt</h2>
+                <ul>
+                    <li>
+                        Wir verarbeiten deine Daten, um dir passende Stellen zu zeigen und –
+                        nur wenn du zustimmst – Stellenanbietern dein Profil anzuzeigen.
+                    </li>
+                    <li>
+                        Für Matching, Lebenslauf-Funktionen und den KI-Assistenten nutzen wir
+                        KI-Dienste (OpenAI, auf Wunsch Groq). Dabei werden Texte in die USA
+                        übermittelt (Abschnitt 5).
+                    </li>
+                    <li>
+                        Keine Werbung, keine Tracking-Cookies, keine Inhalte von fremden
+                        Servern im Browser – Schriften und Skripte kommen von uns.
+                    </li>
+                    <li>Eine KI entscheidet nicht über Bewerbungen – das tun Menschen.</li>
+                </ul>
+
+                <h2>3. Welche Daten wir wofür verarbeiten</h2>
+                <h3>Konto</h3>
+                <p>
+                    Vorname, Nachname, Kurzname, E-Mail, PLZ und Ort sowie dein Passwort
+                    (nur als sicherer Hash gespeichert). Zweck: dein Konto und die
+                    Entfernungsauswahl der Stellensuche. Rechtsgrundlage: Vertrag bzw.
+                    Nutzungsverhältnis (Art. 6 Abs. 1 lit. b DSGVO).
+                </p>
+                <h3>Lebensläufe und Matching</h3>
+                <p>
+                    Lebensläufe, die du hochlädst oder per KI erstellst, speichern wir mit
+                    ihrem Text. Daraus erstellt eine KI ein Matching-Profil (Rolle,
+                    Fachkenntnisse, Erfahrung, Ausbildung, Sprachen – ohne Namen und
+                    Kontaktdaten) und daraus eine Zahlenreihe (Embedding), mit der wir die
+                    Ähnlichkeit zu Stellenangeboten berechnen. Das ist ein Profiling im
+                    Sinne der DSGVO. Es dient dazu, dir passende Stellen anzuzeigen („Passt
+                    zu dir“) und auf Wunsch Lebenslauf und Motivationsschreiben auf eine
+                    Stelle zuzuschneiden. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
+                </p>
+                <h3>Sichtbarkeit für Stellenanbieter</h3>
+                <p>
+                    Nur wenn du in „Meine Lebensläufe“ zustimmst, sehen Stellenanbieter
+                    dein Profil und deine Lebensläufe, und du erscheinst in ihren
+                    Kandidatenlisten und ihrer Personensuche. Ohne Zustimmung bist du für
+                    sie unsichtbar. Rechtsgrundlage: deine Einwilligung (Art. 6 Abs. 1
+                    lit. a DSGVO), die du dort jederzeit mit Wirkung für die Zukunft
+                    widerrufen kannst. Den Zeitpunkt der Einwilligung speichern wir als
+                    Nachweis.
+                </p>
+                <h3>KI-Assistent</h3>
+                <p>
+                    Deine Fragen und die Antworten speichern wir als Gesprächsverlauf je
+                    Gerät und Anmeldung (die letzten 20 Nachrichten), damit Rückfragen
+                    möglich sind. Nach 7 Tagen ohne Aktivität wird der Verlauf gelöscht,
+                    „Neues Gespräch“ löscht ihn sofort. Rechtsgrundlage: Art. 6 Abs. 1
+                    lit. b bzw. f DSGVO (Bereitstellung des Assistenten). Bitte gib im
+                    Assistenten keine sensiblen Daten über dich oder andere ein.
+                </p>
+                <h3>Missbrauchsschutz</h3>
+                <p>
+                    Damit der Assistent nicht automatisiert ausgenutzt wird, speichern wir
+                    zu jeder Anfrage IP-Adresse, eine zufällige Geräte-ID (im
+                    Session-Cookie) und einen aus Browsermerkmalen berechneten Hashwert
+                    (Browser-Fingerprint) und werten technische Merkmale der
+                    Verbindung aus. Diese Protokolle löschen wir nach 2 Tagen. Bei der
+                    Anmeldung speichern wir Fehlversuche (statt der E-Mail nur einen
+                    nicht umkehrbaren Schlüssel, dazu die IP) für einen Tag, um das
+                    Durchprobieren von Passwörtern zu bremsen. Rechtsgrundlage: unser
+                    berechtigtes Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 lit. f
+                    DSGVO); der Zugriff auf Informationen in deinem Browser ist dafür
+                    unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
+                </p>
+                <h3>Cookies</h3>
+                <p>
+                    Wir setzen nur ein technisch notwendiges Session-Cookie (Anmeldung,
+                    Geräte-ID des Missbrauchsschutzes). Es ist nicht per JavaScript lesbar
+                    und läuft nach dem Schließen des Browsers bzw. nach 8 Stunden ohne
+                    Aktivität ab. Keine Analyse- oder Werbe-Cookies.
+                </p>
+                <h3>Server-Protokolle</h3>
+                <p>
+                    Beim Aufruf der Website entstehen technische Protokolle (Zeit,
+                    aufgerufene Adresse, Statuscode). Personenbezogene Angaben wie Namen,
+                    E-Mail-Adressen und IP-Adressen werden darin vor dem Speichern
+                    unkenntlich gemacht.
+                </p>
+
+                <h2>4. Empfänger und Auftragsverarbeiter</h2>
+                <ul>
+                    <li>
+                        <strong>OpenAI</strong> (OpenAI, L.L.C., USA bzw. OpenAI Ireland
+                        Ltd.): Texte von Lebensläufen, Stellenangeboten und Fragen an den
+                        Assistenten für Matching-Profile, Embeddings, Lebenslauf- und
+                        Anschreiben-Funktionen, Begründungen und Antworten.
+                    </li>
+                    <li>
+                        <strong>Groq</strong> (Groq, Inc., USA): nur Fragen an den
+                        Assistenten, wenn du dort ein Groq-Modell auswählst.
+                    </li>
+                    <li>
+                        <strong>Langfuse</strong> (Langfuse GmbH, Server in der EU):
+                        Protokolle der KI-Aufrufe zur Qualitätssicherung, mit unkenntlich
+                        gemachten personenbezogenen Daten.
+                    </li>
+                    <li>
+                        <strong>Hosting:</strong>{' '}
+                        {legal?.hosting || 'Betrieb auf eigenen Servern des Verantwortlichen.'}
+                    </li>
+                    <li>
+                        <strong>Stellenanbieter</strong> nur mit deiner Einwilligung
+                        (Abschnitt 3).
+                    </li>
+                </ul>
+                <p>
+                    Mit den Dienstleistern bestehen bzw. werden Verträge zur
+                    Auftragsverarbeitung (Art. 28 DSGVO) geschlossen.
+                </p>
+
+                <h2>5. Übermittlung in Drittländer</h2>
+                <p>
+                    OpenAI und Groq verarbeiten Daten in den USA. Die Übermittlung stützt
+                    sich auf den Angemessenheitsbeschluss der EU-Kommission für das
+                    EU-U.S. Data Privacy Framework, soweit der Anbieter zertifiziert ist,
+                    sonst auf Standardvertragsklauseln (Art. 46 DSGVO).
+                </p>
+
+                <h2>6. KI und automatisierte Entscheidungen</h2>
+                <p>
+                    Prozentwerte wie „Passt zu dir · 82 %“ und Kandidatenlisten sind
+                    automatische Einschätzungen der Ähnlichkeit und können falsch sein.
+                    Wir treffen keine ausschließlich automatisierten Entscheidungen im
+                    Sinne von Art. 22 DSGVO: Ob jemand eingeladen oder eingestellt wird,
+                    entscheiden Menschen bei den Stellenanbietern. „Warum passt das?“
+                    erklärt jede Einschätzung. Der Assistent ist eine KI; seine Antworten
+                    können Fehler enthalten.
+                </p>
+
+                <h2>7. Speicherdauer</h2>
+                <p>
+                    Konto- und Lebenslaufdaten speichern wir, solange dein Konto besteht.
+                    Gelöschte Lebensläufe werden sofort ausgeblendet; die endgültige
+                    Löschung und die Löschung deines Kontos erfolgen derzeit auf Anfrage
+                    an{' '}
+                    <Value legal={legal} field="email" envName="LEGAL_EMAIL" />. Kürzere
+                    Fristen für Assistent und Missbrauchsschutz siehe Abschnitt 3.
+                    Verschlüsselte Datensicherungen werden nach 14 Tagen überschrieben.
+                </p>
+
+                <h2>8. Deine Rechte</h2>
+                <p>
+                    Du hast das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16),
+                    Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18),
+                    Datenübertragbarkeit (Art. 20) und Widerspruch gegen Verarbeitungen
+                    auf Grundlage berechtigter Interessen (Art. 21 DSGVO). Einwilligungen
+                    kannst du jederzeit widerrufen. Wende dich dafür an{' '}
+                    <Value legal={legal} field="email" envName="LEGAL_EMAIL" />. Du kannst
+                    dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, etwa
+                    der deines Wohnorts.
+                </p>
+            </section>
+        </div>
+    )
+}

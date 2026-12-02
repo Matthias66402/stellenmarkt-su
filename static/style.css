@@ -2362,3 +2362,59 @@ html.react-app .pdf-viewer-page-nav input {
     font-variant-numeric: tabular-nums;
     opacity: 0.85;
 }
+
+/* Fußzeile mit Impressum/Datenschutz (App.jsx) und Rechtsseiten (LegalPages.jsx) */
+.app-footer {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    padding: 0 24px 32px;
+    font-size: 0.85rem;
+}
+
+.app-footer a {
+    color: inherit;
+    opacity: 0.7;
+}
+
+.app-footer a:hover {
+    opacity: 1;
+}
+
+.legal-page .detail-card h2 {
+    margin-top: 1.5rem;
+}
+
+.legal-page .detail-card h2:first-child {
+    margin-top: 0;
+}
+
+.legal-page .detail-card h3 {
+    margin: 1rem 0 0.25rem;
+    font-size: 1rem;
+}
+
+.legal-page .detail-card p,
+.legal-page .detail-card li {
+    line-height: 1.55;
+}
+
+.legal-page .detail-card ul {
+    padding-left: 1.25rem;
+    list-style: disc;
+}
+
+.legal-missing {
+    background: #fde68a;
+    padding: 0 4px;
+    border-radius: 3px;
+}
+
+.consent-toggle {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    font-weight: 600;
+}

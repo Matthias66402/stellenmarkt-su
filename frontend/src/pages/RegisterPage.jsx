@@ -129,6 +129,14 @@ export default function RegisterPage() {
                     />
                 </div>
                 {error && <p className="form-error">{error}</p>}
+                <p className="side-empty">
+                    Mit der Registrierung verarbeiten wir deine Angaben wie in der{' '}
+                    <Link to="/datenschutz" target="_blank">
+                        Datenschutzerklärung
+                    </Link>{' '}
+                    beschrieben. Für Stellenanbieter bist du erst sichtbar, wenn du
+                    das unter „Meine Lebensläufe“ ausdrücklich erlaubst.
+                </p>
                 <button id="special-btn" type="submit" disabled={saving}>
                     Registrieren
                 </button>
