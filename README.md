@@ -73,6 +73,7 @@ Unter Windows startet die App lokal nicht, weil WeasyPrint GTK/Pango/Cairo brauc
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_BASE_URL` | Optional, ohne Keys kein Tracing. Dazu `LANGFUSE_TRACING_ENVIRONMENT`, `LANGFUSE_RELEASE` |
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | PostgreSQL |
 | `SECRET_KEY` | Flask-Session-Secret |
+| `SESSION_COOKIE_SECURE` / `SESSION_LIFETIME_HOURS` | Optional. Cookie nur über HTTPS (Standard: im Betrieb ja, bei `FLASK_DEBUG=1` nein); Ablauf der Login-Sitzung ohne Aktivität (Standard 8) |
 | `PROXY_SHARED_SECRET` | Geheimnis zwischen TLS-Proxy und Flask (`python -c "import secrets;print(secrets.token_hex(32))"`). Ohne Wert werden TLS-Fingerprint und `X-Forwarded-For` ignoriert |
 | `FLASK_DEBUG` | `1` (Standard) = Entwicklungsserver mit Debugger, **nie öffentlich** (Debugger erlaubt Codeausführung). `0` = gunicorn |
 | `SWAGGER_ENABLED` | Optional. Swagger (`/apidocs/`, `/apispec.json`) ist standardmäßig nur bei `FLASK_DEBUG=1` aktiv, `1` erzwingt es, `0` schaltet es ab |
@@ -110,7 +111,7 @@ Register-ScheduledTask -TaskName 'stellenmarkt-su DB Backup' -Action $action -Tr
 
 ### Tests und CI
 
-- **Unit-Tests:** `python -m unittest discover tests`, ohne DB, Langfuse und echte API-Keys (fehlt `OPENAI_API_KEY`, setzen die Tests einen Platzhalter). `test_pii_masking.py` prüft die Log-Maskierung, `test_assistant_output.py` die Ausgabeschutzschicht des Assistenten, `test_permissions.py` die Sichtbarkeit von Bewerber:innen.
+- **Unit-Tests:** `python -m unittest discover tests`, ohne DB, Langfuse und echte API-Keys (fehlt `OPENAI_API_KEY`, setzen die Tests einen Platzhalter). `test_pii_masking.py` prüft die Log-Maskierung, `test_assistant_output.py` die Ausgabeschutzschicht des Assistenten, `test_permissions.py` die Sichtbarkeit von Bewerber:innen, `test_auth_session.py` die Login-Session.
 - **CI** (`.github/workflows/main.yml`): Syntaxcheck, Unit-Tests, Smoke-Test (`import app` gegen Postgres) und Docker-Build.
 - **Red-Team-Tests** des Assistenten: siehe [Sicherheit](#red-team-tests).
 
@@ -223,7 +224,8 @@ Rolle `user`, Stellen-Detailseite, Feld „Lebenslauf anpassen“:
 
 - **Serverseitig geprüft** (`services/permissions.py`), nicht nur in der Oberfläche: `customer` bearbeitet nur den eigenen Stellenanbieter und dessen Stellen, Nutzerprofile und Lebensläufe lesen nur `admin` und `customer`.
 - **Sichtbarkeit nur mit Einwilligung** (DSGVO Art. 6/7/25): Bewerber:innen erscheinen für Stellenanbieter nur, wenn sie in „Meine Lebensläufe“ zugestimmt haben (`users.visible_to_employers`, Zeitpunkt in `visible_consent_at`, Standard aus, jederzeit widerrufbar über `PUT /api/users/me/visibility`). Die Regel steckt zentral in `visible_candidate_ids()` (`models/user.py`, für Kandidatenlisten, -zahlen, Statistik, Filter und die Personensuche des Assistenten) und `candidate_visible()` (Nutzerprofil, „Warum passt das?“). Ohne Einwilligung antworten Profil und Begründung mit 404. Admins sehen die Nutzerliste vollständig, im Matching aber ebenfalls nur Personen mit Einwilligung.
-- **Login:** Passwörter gehasht, Session-Cookie, TLS über HAProxy. Jede Registrierung bekommt die Rolle `user`.
+- **Login:** Passwörter gehasht, TLS über HAProxy. Jede Registrierung bekommt die Rolle `user`.
+- **Session** (`services/auth_service.py`): Cookie `HttpOnly`, `SameSite=Lax` und im Betrieb `Secure` (Entwicklung ohne, überschreibbar per `SESSION_COOKIE_SECURE`). Login-Sitzungen laufen nach `SESSION_LIFETIME_HOURS` (Standard 8) ohne Aktivität ab. Beim Login wird die Session geleert (nur die Geräte-ID des Bot-Schutzes bleibt). Bei jeder Anfrage gleicht `refresh_session_user()` Rolle und Stellenanbieter mit der DB ab, eine Rollenänderung wirkt also sofort. Gelöschte Nutzer und Sitzungen von vor einer Passwortänderung werden abgemeldet (Fingerabdruck des Passwort-Hashes in der Session).
 - **PDF-Erzeugung:** Das HTML für zugeschnittene Lebensläufe kommt vom Client zurück. `write_html_as_pdf()` rendert deshalb ohne erlaubte Protokolle, externe Ressourcen werden nie abgerufen (WeasyPrint `~=70.0`).
 
 ### KI-Assistent: Regeln und Ausgabeschutz

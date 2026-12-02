@@ -4,6 +4,7 @@ from werkzeug.security import generate_password_hash
 import db
 from db import DEFAULT_ROLE, ROLES
 from services.permissions import candidate_visible, job_management_permission, user_read_permission
+from services.auth_service import log_in_user
 from services.pii_masking import invalidate_known_names
 
 users_api = Blueprint("users_api", __name__, url_prefix="/api/users")
@@ -347,8 +348,8 @@ def update_user(user_id):
 
     db.update_user(user_id, first_name, last_name, short_name, email, role, password_hash, zip_code, city, customer_id)
     invalidate_known_names()
-    # Kurzname/Rolle stecken auch in der Session (Anzeige im Konto-Menü).
-    session["user_short_name"] = short_name
-    session["user_role"] = role
-    session["user_customer_id"] = customer_id
+    # Session neu schreiben: Kurzname/Rolle für das Konto-Menü und - nach einer
+    # Passwortänderung - der neue auth_stamp; andere Sitzungen mit dem alten
+    # Passwort sind damit abgemeldet (services/auth_service.py).
+    log_in_user(db.get_user(user_id))
     return jsonify(success=True)

@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from flask import Flask, request, url_for, session, send_from_directory, jsonify
 from flask_cors import CORS
@@ -16,6 +16,7 @@ from services.ai_clients import openai_client
 from services.pii_masking import install_log_masking
 from services.assistant_service import DEFAULT_MODEL
 from services.permissions import job_management_permission
+from services.auth_service import refresh_session_user
 from api.auth import auth_api
 from api.jobs import jobs_api
 from api.assistant import assistant_api
@@ -32,6 +33,19 @@ install_log_masking()
 
 app = Flask(__name__)
 app.secret_key = os.environ["SECRET_KEY"]
+# Session-Cookie: nicht per JavaScript lesbar (HttpOnly), bei Aufrufen von
+# fremden Seiten nicht mitgeschickt (SameSite=Lax, Schutz vor CSRF), im Betrieb
+# nur über HTTPS (Secure). In der Entwicklung (FLASK_DEBUG=1) ohne Secure, damit
+# auch http://localhost:5004/5174 funktionieren; überschreibbar per
+# SESSION_COOKIE_SECURE=0/1. Login-Sitzungen laufen nach SESSION_LIFETIME_HOURS
+# (Standard 8) ohne Aktivität ab - jede Anfrage verlängert sie.
+_dev_mode = os.environ.get("FLASK_DEBUG", "0") == "1"
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "0" if _dev_mode else "1") == "1",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=int(os.environ.get("SESSION_LIFETIME_HOURS", "8"))),
+)
 # Begrenzt die Größe hochgeladener Lebenslauf-Dateien (Schutz vor überdimensionierten Uploads).
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 # Erlaubt dem separaten React-Frontend (anderer Port, siehe frontend/), die /api/*-Routen
@@ -44,6 +58,15 @@ app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
 # nur dann von einem fremden Origin, wenn Access-Control-Allow-Origin gesetzt ist - sonst
 # bleiben die fa-Icons unsichtbar, obwohl die restliche style.css normal greift (die
 # benötigt kein CORS). Rein statische, öffentliche Assets, daher "*" ohne Credentials.
+@app.before_request
+def _refresh_login():
+    """Rolle/Zuordnung bei jeder Anfrage aus der DB, gelöschte Nutzer und
+    Sitzungen von vor einer Passwortänderung abmelden (services/auth_service.py).
+    Statische Dateien brauchen das nicht."""
+    if not request.path.startswith(("/static/", "/flasgger_static/")):
+        refresh_session_user()
+
+
 _frontend_origin = os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173")
 CORS(app, resources={
     # Retry-After: Wartezeit bei Limit/Sperre des KI-Assistenten (api/assistant.py).

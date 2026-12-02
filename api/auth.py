@@ -3,7 +3,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
 from db import DEFAULT_ROLE
-from services.auth_service import log_in_user
+from services.auth_service import log_in_user, log_out_user
 from services.pii_masking import invalidate_known_names
 
 auth_api = Blueprint("auth_api", __name__, url_prefix="/api/auth")
@@ -152,10 +152,6 @@ def logout():
         schema:
           $ref: '#/definitions/SuccessResponse'
     """
-    # Geräte-ID der KI-Assistent-Limits (api/assistant.py) überlebt das Abmelden,
-    # sonst gälte die nächste Frage auf der Startseite als Bot ohne Cookie.
-    device_id = session.get("device_id")
-    session.clear()
-    if device_id:
-        session["device_id"] = device_id
+    # Geräte-ID der KI-Assistent-Limits bleibt (log_out_user).
+    log_out_user()
     return jsonify(success=True)
