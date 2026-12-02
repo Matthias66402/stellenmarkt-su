@@ -15,11 +15,13 @@ function formatDuration(seconds) {
 
 const WAITING_TEXT = 'Die KI wartet auf deine Frage ...'
 
-// Markdown-Links des Assistenten auf Stellen-Detailseiten, z.B.
-// [Buchhalterin](/jobs/2/edit) (Pfad aus job_link() in services/assistant_service.py).
-// Nur genau dieses Muster wird klickbar - andere Links/URLs und HTML bleiben
-// reiner Text (React escaped ihn), das Modell kann also nichts Fremdes einschleusen.
-const JOB_LINK_RE = /\[([^\]\n]+)\]\((\/jobs\/\d+\/edit)\)/g
+// Markdown-Links des Assistenten auf Stellen-Detailseiten und Nutzerprofile, z.B.
+// [Buchhalterin](/jobs/2/edit) bzw. [Max Muster](/users/5/edit) (Pfade aus
+// job_link()/user_link() in services/assistant_service.py; das Nutzerprofil
+// prüft die Rechte selbst). Nur genau diese Muster werden klickbar - andere
+// Links/URLs und HTML bleiben reiner Text (React escaped ihn), das Modell kann
+// also nichts Fremdes einschleusen.
+const JOB_LINK_RE = /\[([^\]\n]+)\]\((\/(?:jobs|users)\/\d+\/edit)\)/g
 
 function renderAnswer(text) {
     const parts = []

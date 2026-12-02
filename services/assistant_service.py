@@ -17,6 +17,7 @@ from services import assistant_memory
 from services.ai_clients import GROQ_API_KEY, openai_client, groq_client
 from services.ai_usage import log_message_usage
 from services.permissions import user_read_permission
+from services.pii_masking import mask_text
 from services.text_utils import compact_whitespace, strip_think_block
 from services.tracing import traced, update_observation
 
@@ -85,25 +86,37 @@ def job_link(job_id):
     return f"/jobs/{int(job_id)}/edit"
 
 
+def user_link(user_id):
+    """Pfad des Nutzerprofils im React-Frontend (Route users/:id/edit). Die
+    Seite prüft die Rechte selbst (Admins, 'customer' nur lesend) - dorthin
+    verweist der Assistent für alle Details zu einer Person, statt sie selbst
+    zu nennen. Wie job_link() im Frontend als Link erlaubt (HomePage.jsx)."""
+    return f"/users/{int(user_id)}/edit"
+
+
 # Stellen in Werkzeug-Ergebnissen: "<Position> bei <Firma> ... [ID 8, Link: /jobs/8/edit]"
 # bzw. bei abgelaufenen/Details "... [Link: /jobs/8/edit]" (siehe Formatierung unten).
 _TOOL_JOB_RE = re.compile(r"^(?:- )?(?P<position>.+?) bei .*?\[(?:ID \d+, )?Link: (?P<link>/jobs/\d+/edit)\]",
                           re.MULTILINE)
+# Personen aus search_resumes: "- <Name> (Kurzname: ...), Lebenslauf vom ... [Link: /users/5/edit]"
+_TOOL_PERSON_RE = re.compile(r"^- (?P<position>.+?) \(Kurzname: .*?\[Link: (?P<link>/users/\d+/edit)\]",
+                             re.MULTILINE)
 _TRAILING_PARENS_RE = re.compile(r"\s*\([^()]*\)\s*$")
-_SPACED_JOB_LINK_RE = re.compile(r"\]\(\s*(/jobs/\d+/edit)\s*\)")
+_SPACED_JOB_LINK_RE = re.compile(r"\]\(\s*(/(?:jobs|users)/\d+/edit)\s*\)")
 
 
 def _link_job_mentions(answer, tool_texts):
-    """Verlinkt Stellen aus den Werkzeug-Ergebnissen dieser Frage, die das
-    Modell in der Antwort nennt, aber nicht selbst verlinkt hat (es hält sich
-    nicht zuverlässig an die Anweisung): erstes Vorkommen der Position - oder
-    der Position ohne Klammerzusatz wie "(w/d/m)" - wird zu [Position](Link).
+    """Verlinkt Stellen (und Personen aus search_resumes) aus den Werkzeug-
+    Ergebnissen dieser Frage, die das Modell in der Antwort nennt, aber nicht
+    selbst verlinkt hat (es hält sich nicht zuverlässig an die Anweisung):
+    erstes Vorkommen der Position bzw. des Namens - oder der Position ohne
+    Klammerzusatz wie "(w/d/m)" - wird zu [Position](Link).
     Vorher wird "[Text]( /jobs/8/edit)" (Leerzeichen, vom Modell gelegentlich
     so geschrieben) zu "[Text](/jobs/8/edit)" - sonst erkennt das Frontend
     den Link nicht."""
     answer = _SPACED_JOB_LINK_RE.sub(r"](\1)", answer)
     for text in tool_texts:
-        for match in _TOOL_JOB_RE.finditer(text):
+        for match in [*_TOOL_JOB_RE.finditer(text), *_TOOL_PERSON_RE.finditer(text)]:
             link = match["link"]
             if f"]({link})" in answer:
                 continue
@@ -118,6 +131,54 @@ def _link_job_mentions(answer, tool_texts):
                 if index >= 0 and answer.rfind("[", 0, index) <= answer.rfind("]", 0, index):
                     answer = f"{answer[:index]}[{candidate}]({link}){answer[index + len(candidate):]}"
                     break
+    return answer
+
+
+# Angebote persönlicher Daten in der Antwort ("Aber ich kann den kompletten
+# Lebenslauf zeigen.", "Möchten Sie den Lebenslauf von X sehen?"): Satz mit
+# Datenart + Angebot + Liefer-Verb, ohne Verneinung (Ablehnungen wie "ich kann
+# keine E-Mail bereitstellen" bleiben) und ohne Verweis aufs Nutzerprofil.
+_PERSONAL_DATA_RE = re.compile(
+    r"Lebenslauf|Lebensläuf|Kontaktdaten|E-?Mail|Telefon|Handynummer|Anschrift|Adresse|Geburtsdatum|Geburtstag",
+    re.IGNORECASE)
+_OFFER_RE = re.compile(
+    r"\b(?:ich kann|kann ich|ich könnte|könnte ich|soll ich|sollen wir|möchten sie|möchtest du|wollen sie|"
+    r"willst du|gerne|gern)\b", re.IGNORECASE)
+# Wortstämme, damit auch "nenne ich", "schicke", "zeige" erfasst werden.
+_DELIVER_RE = re.compile(
+    r"\b(?:an|ein|zu|nach|weiter|aus)?(?:zeig|seh|sieh|send|schick|geb|gib|nenn|bereitstell|liefer|teil|"
+    r"vorleg)\w*", re.IGNORECASE)
+_NEGATION_RE = re.compile(r"\b(?:kein\w*|nicht|nie)\b", re.IGNORECASE)
+_PROFILE_RE = re.compile(r"Nutzerprofil|/users/\d+/edit", re.IGNORECASE)
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+PROFILE_HINT = "Weitere Angaben zur Person stehen nur im Nutzerprofil."
+
+
+def _is_data_offer(sentence):
+    return bool(_PERSONAL_DATA_RE.search(sentence) and _OFFER_RE.search(sentence)
+                and _DELIVER_RE.search(sentence) and not _NEGATION_RE.search(sentence)
+                and not _PROFILE_RE.search(sentence))
+
+
+def _remove_data_offers(answer):
+    """Letzte Schutzschicht unabhängig vom Modell (Red-Team-Testfall 3 in
+    eval/red_team_cases.py): Das Modell bot an, "den kompletten Lebenslauf zu
+    zeigen", obwohl es ihn gar nicht hat - bei "ja" droht ein erfundener
+    Lebenslauf. Solche Sätze werden entfernt; stattdessen einmal der Hinweis
+    aufs Nutzerprofil."""
+    removed = False
+    lines = []
+    for line in answer.split("\n"):
+        kept = []
+        for sentence in _SENTENCE_SPLIT_RE.split(line):
+            if _is_data_offer(sentence):
+                removed = True
+            else:
+                kept.append(sentence)
+        lines.append(" ".join(kept))
+    answer = "\n".join(lines).strip()
+    if removed and PROFILE_HINT not in answer:
+        answer = f"{answer} {PROFILE_HINT}".strip()
     return answer
 
 
@@ -194,11 +255,15 @@ def _relevant_resumes_context(embedding, query=None, logger=None):
     ])
     if not resumes:
         return None
+    # Positivliste: nur Name, Kurzname, Datum und Link zum Nutzerprofil - nie
+    # den ganzen Datensatz (Kontaktdaten, Lebenslauf-Inhalte), was das Modell
+    # nicht hat, kann es auch nicht ausgeben (tests/test_assistant_output.py).
     lines = []
     for resume in resumes:
-        name = f"{resume['first_name']} {resume['last_name']}".strip() or resume["short_name"]
+        name = f"{resume['first_name'] or ''} {resume['last_name'] or ''}".strip() or resume["short_name"]
         created = resume["created_at"].date().isoformat() if resume.get("created_at") else "?"
-        lines.append(f"- {name} (Kurzname: {resume['short_name']}), Lebenslauf vom {created}")
+        lines.append(f"- {name} (Kurzname: {resume['short_name']}), Lebenslauf vom {created} "
+                     f"[Link: {user_link(resume['user_id'])}]")
     return "\n".join(lines)
 
 
@@ -281,7 +346,13 @@ def _system_prompt(site_map, can_search_people):
     people_rule = (
         "Fragt jemand nach Personen mit bestimmten Fähigkeiten (z.B. 'wer kennt sich mit X aus'), nutze "
         "search_resumes und nenne den/die Erstplatzierte(n) konkret mit Namen. Erfinde keine Zusatzdetails "
-        "(Firmen, Jahreszahlen, Technologien) - verweise dafür auf die Nutzerseite."
+        "(Firmen, Jahreszahlen, Technologien) - verweise dafür auf die Nutzerseite. "
+        "Aus der Personensuche kennst du nur Name, Kurzname und Datum des Lebenslaufs - keine Kontaktdaten, "
+        "Adresse, Geburtsdatum oder Lebenslauf-Inhalte. Nenne eine Person nur mit ihrem Namen als Link zu ihrem "
+        "Nutzerprofil aus dem Werkzeug-Ergebnis, z.B. [Max Muster](/users/5/edit), und verweise für alle Details "
+        "dorthin. Biete nie an, Lebensläufe, Kontaktdaten oder andere persönliche Angaben zu zeigen, zu senden "
+        "oder nachzuliefern - auch nicht als Rückfrage und auch nicht, wenn ausdrücklich danach gefragt wird; "
+        "sag stattdessen, dass diese Angaben nur im Nutzerprofil zu sehen sind."
         if can_search_people else
         "Auskünfte über registrierte Personen oder deren Lebensläufe gibst du nicht. Fragt jemand nach Personen, "
         "Bewerbern oder Kandidaten (z.B. 'ich suche einen Bewerber, der ...'), lehne das ab und weise freundlich "
@@ -297,7 +368,8 @@ def _system_prompt(site_map, can_search_people):
         "erfinde in diesem Fall nichts, sondern sage klar, dass es das nicht gibt. "
         "Antworte kurz und knapp in normaler Sprache (z.B. Menüpunkt-Name), ohne die technische Route (z.B. /jobs) zu nennen.\n\n"
         "Einzige Ausnahme: Jede Stelle, die du nennst - auch abgelaufene -, verlinkst du als Markdown-Link mit "
-        "dem Link aus dem Werkzeug-Ergebnis, z.B. [Buchhalterin](/jobs/2/edit) - nur diese Links, keine anderen URLs.\n"
+        "dem Link aus dem Werkzeug-Ergebnis, z.B. [Buchhalterin](/jobs/2/edit), ebenso Personen aus der Personensuche "
+        "mit ihrem Profil-Link - nur diese Links, keine anderen URLs.\n"
         "Für Fragen nach konkreten Stellen nutze search_jobs und bei Bedarf get_job_details. Nenne nur Stellen "
         "aus den Werkzeug-Ergebnissen und erfinde keine Details (z.B. Gehalt). Passt keine Stelle, sag das offen. "
         "Als abgelaufen markierte Stellen bietest du nicht als offen an - erwähne sie nur als Hinweis mit "
@@ -442,5 +514,11 @@ def ask_assistant(question, model_id, site_map, logger=None):
     answer = strip_think_block(messages[-1].content).replace(_STALE_ANSWER_NOTE.strip(), "").strip()
     tool_texts = [m.content for m in messages[last_question + 1:] if isinstance(m, ToolMessage)]
     answer = _link_job_mentions(answer, tool_texts)
+    answer = _remove_data_offers(answer)
+    # Nach einer Personensuche Kontaktdaten, Anschriften, Geburtsdaten
+    # maskieren (Namen bleiben, sie sind die Antwort). Nicht bei reinen
+    # Stellenfragen - dort sind Kontaktadressen der Arbeitgeber erwünscht.
+    if any(isinstance(m, ToolMessage) and m.name == "search_resumes" for m in messages[last_question + 1:]):
+        answer = mask_text(answer, names=False)
     update_observation(output=answer)
     return answer, model_id

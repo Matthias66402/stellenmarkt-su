@@ -156,11 +156,14 @@ def invalidate_known_names():
 
 # --- Öffentliche Funktionen ---------------------------------------------------
 
-def mask_text(text):
-    """Ersetzt personenbezogene Daten in text durch Platzhalter wie <NAME>."""
+def mask_text(text, names=True):
+    """Ersetzt personenbezogene Daten in text durch Platzhalter wie <NAME>.
+    names=False lässt Namen stehen (z.B. Antworten des Assistenten auf eine
+    erlaubte Personensuche, in denen der Name gerade die Antwort ist) und
+    maskiert nur Kontaktdaten, Anschriften, Geburtsdaten usw."""
     if not text:
         return text
-    names_re = _known_names_re()
+    names_re = _known_names_re() if names else None
     if names_re is not None:
         text = names_re.sub("<NAME>", text)
     text = _EMAIL_RE.sub("<E-MAIL>", text)
