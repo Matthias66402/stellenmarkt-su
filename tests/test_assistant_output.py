@@ -4,10 +4,16 @@ eval/red_team_cases.py) - ohne DB, ohne Modell, mit synthetischen Bewerbern.
 Aufruf im Projektverzeichnis: python -m unittest discover tests
 """
 import datetime
+import os
 import unittest
 from unittest import mock
 
-import services.assistant_service as a
+# Vor dem Import von services.* (siehe tests/__init__.py - das läuft bei
+# "python -m unittest discover tests" nicht, da die Module dann ohne Paket
+# geladen werden).
+os.environ.setdefault("OPENAI_API_KEY", "dummy-key-for-tests")
+
+import services.assistant_service as a  # noqa: E402
 from services.pii_masking import mask_text
 
 SYNTHETIC_RESUMES = [
