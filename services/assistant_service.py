@@ -1,5 +1,6 @@
 import os
 import re
+from datetime import date
 
 from groq import APIStatusError as GroqAPIStatusError
 from langchain_core.messages import AIMessage, HumanMessage, RemoveMessage, ToolMessage, trim_messages
@@ -89,13 +90,18 @@ def job_link(job_id):
 _TOOL_JOB_RE = re.compile(r"^(?:- )?(?P<position>.+?) bei .*?\[(?:ID \d+, )?Link: (?P<link>/jobs/\d+/edit)\]",
                           re.MULTILINE)
 _TRAILING_PARENS_RE = re.compile(r"\s*\([^()]*\)\s*$")
+_SPACED_JOB_LINK_RE = re.compile(r"\]\(\s*(/jobs/\d+/edit)\s*\)")
 
 
 def _link_job_mentions(answer, tool_texts):
     """Verlinkt Stellen aus den Werkzeug-Ergebnissen dieser Frage, die das
     Modell in der Antwort nennt, aber nicht selbst verlinkt hat (es hält sich
     nicht zuverlässig an die Anweisung): erstes Vorkommen der Position - oder
-    der Position ohne Klammerzusatz wie "(w/d/m)" - wird zu [Position](Link)."""
+    der Position ohne Klammerzusatz wie "(w/d/m)" - wird zu [Position](Link).
+    Vorher wird "[Text]( /jobs/8/edit)" (Leerzeichen, vom Modell gelegentlich
+    so geschrieben) zu "[Text](/jobs/8/edit)" - sonst erkennt das Frontend
+    den Link nicht."""
+    answer = _SPACED_JOB_LINK_RE.sub(r"](\1)", answer)
     for text in tool_texts:
         for match in _TOOL_JOB_RE.finditer(text):
             link = match["link"]
@@ -149,7 +155,10 @@ def _relevant_jobs_context(embedding, query=None, logger=None):
     ])
     if not jobs and not expired:
         return None
-    lines = []
+    # Ausdrücklich als offen kennzeichnen: Sonst glaubt das Modell z.B. einer
+    # eigenen früheren Antwort "abgelaufen" mehr als dem neuen Gültigkeitsdatum
+    # einer inzwischen verlängerten Stelle.
+    lines = [f"Stand {date.today():%d.%m.%Y} - aktuell OFFENE Stellen (Bewerbung möglich):"] if jobs else []
     for job in jobs:
         city = job.get("city") or "Ort nicht angegeben"
         if job.get("valid_from") or job.get("valid_until"):
@@ -294,7 +303,10 @@ def _system_prompt(site_map, can_search_people):
         f"{people_rule}\n"
         "Fragen zur Website selbst beantwortest du ohne Werkzeuge. Beziehe dich bei Rückfragen auf den bisherigen Gesprächsverlauf, "
         "aber suche bei jeder Frage nach Stellen oder Personen neu - auch wenn dieselbe Frage schon beantwortet wurde: "
-        "Stellen werden laufend veröffentlicht, verlängert oder beendet, frühere Antworten können veraltet sein."
+        "Stellen werden laufend veröffentlicht, verlängert oder beendet, frühere Antworten können veraltet sein. "
+        "Widerspricht das aktuelle Werkzeug-Ergebnis einer früheren Antwort, gilt allein das Werkzeug-Ergebnis: "
+        "Eine dort als offen gelistete Stelle ist offen, auch wenn du sie früher als abgelaufen genannt hast. "
+        "Übernimm die Markierung [Frühere Antwort ...] nie in deine Antwort."
     )
 
 
@@ -318,14 +330,28 @@ def _chat_model(model_id, tools):
     return model.bind_tools(tools, name="assistant")
 
 
+_STALE_ANSWER_NOTE = ("[Frühere Antwort - Angaben zu Stellen und Personen können inzwischen veraltet sein, "
+                      "nicht wiederverwenden, sondern neu suchen]\n")
+
+
 def _without_old_tool_steps(messages):
     """Werkzeugaufrufe und -ergebnisse früherer Fragen entfernen, nur Fragen
     und Antworten bleiben. Sonst beantwortet das Modell eine wiederholte Frage
     aus der alten Trefferliste, statt neu zu suchen - und verpasst z.B. eine
-    inzwischen verlängerte Stelle. Die Schritte der aktuellen Frage bleiben."""
+    inzwischen verlängerte Stelle. Die Schritte der aktuellen Frage bleiben.
+
+    Frühere Antworten werden zudem als möglicherweise veraltet markiert (nur
+    fürs Modell, gespeichert bleibt der Originaltext): Ohne Markierung hielt
+    das Modell an "Stelle X ist abgelaufen" fest, obwohl die neue Suche sie
+    als verlängert lieferte, oder wiederholte die alte Antwort ohne Suche."""
     last_question = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=0)
-    earlier = [m for m in messages[:last_question]
-               if not isinstance(m, ToolMessage) and not (isinstance(m, AIMessage) and m.tool_calls)]
+    earlier = []
+    for m in messages[:last_question]:
+        if isinstance(m, ToolMessage) or (isinstance(m, AIMessage) and m.tool_calls):
+            continue
+        if isinstance(m, AIMessage) and isinstance(m.content, str) and m.content:
+            m = m.model_copy(update={"content": _STALE_ANSWER_NOTE + m.content})
+        earlier.append(m)
     return earlier + messages[last_question:]
 
 
@@ -411,7 +437,7 @@ def ask_assistant(question, model_id, site_map, logger=None):
         if isinstance(message, AIMessage):
             log_message_usage("assistant", model_id, message)
 
-    answer = strip_think_block(messages[-1].content)
+    answer = strip_think_block(messages[-1].content).replace(_STALE_ANSWER_NOTE.strip(), "").strip()
     tool_texts = [m.content for m in messages[last_question + 1:] if isinstance(m, ToolMessage)]
     answer = _link_job_mentions(answer, tool_texts)
     update_observation(output=answer)
