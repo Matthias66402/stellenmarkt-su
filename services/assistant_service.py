@@ -283,8 +283,10 @@ def _system_prompt(site_map, can_search_people):
         "search_resumes und nenne den/die Erstplatzierte(n) konkret mit Namen. Erfinde keine Zusatzdetails "
         "(Firmen, Jahreszahlen, Technologien) - verweise dafür auf die Nutzerseite."
         if can_search_people else
-        "Auskünfte über registrierte Personen oder deren Lebensläufe gibst du nicht - weise freundlich darauf hin, "
-        "dass das nur angemeldeten Stellenanbietern möglich ist."
+        "Auskünfte über registrierte Personen oder deren Lebensläufe gibst du nicht. Fragt jemand nach Personen, "
+        "Bewerbern oder Kandidaten (z.B. 'ich suche einen Bewerber, der ...'), lehne das ab und weise freundlich "
+        "darauf hin, dass die Personensuche nur angemeldeten Stellenanbietern möglich ist. Deute solche Fragen "
+        "nicht in eine Stellensuche um und rufe dafür kein Werkzeug auf."
     )
     return (
         "Du bist ein Assistent, der bei allgemeinen Fragen zur Website, Stellenbewerbung und Stellenveröffentlichung hilft.\n\n"
