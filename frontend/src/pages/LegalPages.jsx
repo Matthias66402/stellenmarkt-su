@@ -243,9 +243,13 @@ export function PrivacyPage() {
                 <h2>7. Speicherdauer</h2>
                 <p>
                     Konto- und Lebenslaufdaten speichern wir, solange dein Konto besteht.
-                    Gelöschte Lebensläufe werden sofort ausgeblendet; die endgültige
-                    Löschung und die Löschung deines Kontos erfolgen derzeit auf Anfrage
-                    an{' '}
+                    Dein Konto kannst du jederzeit selbst löschen (Profil → „Konto
+                    löschen“): Dabei werden deine Kontodaten, alle Lebensläufe samt
+                    Dateien, Matching-Profile, Anschreiben und der Assistent-Verlauf sofort
+                    und endgültig gelöscht, die deinem Konto zugeordneten Protokolle der
+                    KI-Aufrufe bei Langfuse ebenfalls.
+                    Einzeln gelöschte Lebensläufe werden sofort ausgeblendet; ihre
+                    endgültige Löschung erfolgt derzeit auf Anfrage an{' '}
                     <Value legal={legal} field="email" envName="LEGAL_EMAIL" />. Kürzere
                     Fristen für Assistent und Missbrauchsschutz siehe Abschnitt 3.
                     Verschlüsselte Datensicherungen werden nach 14 Tagen überschrieben.

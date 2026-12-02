@@ -6,7 +6,9 @@ import {
     useParams,
     useSearchParams,
 } from 'react-router-dom'
-import { API_BASE, apiGet, apiPut } from '../api/client'
+import { API_BASE, apiDelete, apiGet, apiPut } from '../api/client'
+import { useConfirm } from '../components/ConfirmProvider'
+import DeleteAccount from '../components/DeleteAccount'
 import DetailHeader from '../components/DetailHeader'
 import { formatDate } from '../components/JobTable'
 import MatchExplanation from '../components/MatchExplanation'
@@ -16,6 +18,7 @@ import VisibilityConsent from '../components/VisibilityConsent'
 
 export default function UserEditPage() {
     const { user, refreshUser } = useOutletContext()
+    const confirm = useConfirm()
     const params = useParams()
     const navigate = useNavigate()
     // ?job=<id>: über 'Passende Kandidat:innen' einer Stelle erreicht - dann
@@ -61,6 +64,22 @@ export default function UserEditPage() {
     useEffect(() => {
         loadUser()
     }, [loadUser])
+
+    // Admin löscht ein fremdes Konto endgültig (z.B. Löschanfrage per E-Mail).
+    async function handleDeleteUser() {
+        if (
+            !(await confirm(
+                'Dieses Konto endgültig löschen? Alle Lebensläufe, Anschreiben und der Assistent-Verlauf des Nutzers werden gelöscht. Das lässt sich nicht rückgängig machen.',
+            ))
+        )
+            return
+        try {
+            await apiDelete(`/api/users/${userId}`)
+            navigate('/users')
+        } catch (err) {
+            setError(err.message)
+        }
+    }
 
     async function handleSave(values) {
         await apiPut(`/api/users/${userId}`, values)
@@ -111,9 +130,21 @@ export default function UserEditPage() {
                 }
                 actions={
                     needsList && (
-                        <Link className="subtle-btn cancel" to="/users">
-                            Abbrechen
-                        </Link>
+                        <>
+                            {u.id !== user.id && (
+                                <button
+                                    type="button"
+                                    className="danger-btn"
+                                    onClick={handleDeleteUser}
+                                >
+                                    <i className="fa-solid fa-trash" /> Konto
+                                    löschen
+                                </button>
+                            )}
+                            <Link className="subtle-btn cancel" to="/users">
+                                Abbrechen
+                            </Link>
+                        </>
                     )
                 }
             />
@@ -166,6 +197,7 @@ export default function UserEditPage() {
                             consentAt={u.visible_consent_at}
                         />
                     )}
+                    {isProfile && <DeleteAccount refreshUser={refreshUser} />}
                     {!isProfile && isAdmin && u.role === 'user' && (
                         <section className="detail-card">
                             <h2>Sichtbarkeit für Stellenanbieter</h2>

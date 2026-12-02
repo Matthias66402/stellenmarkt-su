@@ -1,10 +1,14 @@
+import math
+
 from flask import Blueprint, jsonify, request, session
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
 from db import DEFAULT_ROLE, ROLES
 from services.permissions import candidate_visible, job_management_permission, user_read_permission
-from services.auth_service import log_in_user
+from services import bot_signals, login_guard
+from services.account_service import delete_account
+from services.auth_service import log_in_user, log_out_user
 from services.pii_masking import invalidate_known_names
 
 users_api = Blueprint("users_api", __name__, url_prefix="/api/users")
@@ -352,4 +356,120 @@ def update_user(user_id):
     # Passwortänderung - der neue auth_stamp; andere Sitzungen mit dem alten
     # Passwort sind damit abgemeldet (services/auth_service.py).
     log_in_user(db.get_user(user_id))
+    return jsonify(success=True)
+
+
+def _last_admin(user):
+    """True, wenn user der einzige Admin ist - dann darf das Konto nicht
+    gelöscht werden, sonst hätte niemand mehr Admin-Rechte."""
+    return user["role"] == "admin" and db.count_admins() <= 1
+
+
+@users_api.route("/me", methods=["DELETE"])
+def delete_my_account():
+    """Eigenes Konto endgültig löschen (DSGVO Art. 17) - mit Passwort bestätigt.
+
+    Löscht Nutzer, alle Lebensläufe samt Dateien, Matching-Profile,
+    KI-Begründungen, Anschreiben, den Assistent-Verlauf und (im Hintergrund)
+    die Langfuse-Traces des Nutzers; danach ist die Sitzung beendet.
+    Falsche Passwörter zählen für die Login-Bremse.
+    ---
+    tags:
+      - Users
+    security:
+      - sessionAuth: []
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required: [password]
+          properties:
+            password: {type: string, format: password}
+    responses:
+      200:
+        description: Konto gelöscht, Sitzung beendet.
+        schema:
+          $ref: '#/definitions/SuccessResponse'
+      401:
+        description: Nicht angemeldet oder Passwort falsch.
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+      409:
+        description: Einziger Admin - Konto kann nicht gelöscht werden.
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+      429:
+        description: Zu viele Fehlversuche.
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+    """
+    user_id = session.get("user_id")
+    user = db.get_user(user_id) if user_id else None
+    if not user:
+        return jsonify(error="Nicht angemeldet."), 401
+
+    ip = bot_signals.client_ip(request.headers, request.remote_addr)
+    wait = login_guard.retry_after(user["email"], ip)
+    if wait:
+        response = jsonify(error=f"Zu viele Fehlversuche. Bitte in ca. {math.ceil(wait / 60)} Minute(n) "
+                                 "erneut versuchen.", retry_after=wait)
+        response.status_code = 429
+        response.headers["Retry-After"] = str(wait)
+        return response
+
+    data = request.get_json(silent=True) or {}
+    if not check_password_hash(user["password_hash"], data.get("password") or ""):
+        login_guard.record_failure(user["email"], ip)
+        return jsonify(error="Das Passwort ist falsch."), 401
+    if _last_admin(user):
+        return jsonify(error="Du bist der einzige Admin. Ernenne zuerst einen weiteren Admin."), 409
+
+    login_guard.record_success(user["email"])
+    delete_account(user_id)
+    log_out_user()
+    return jsonify(success=True)
+
+
+@users_api.route("/<int:user_id>", methods=["DELETE"])
+def delete_user(user_id):
+    """Konto eines anderen Nutzers endgültig löschen (nur Admins, z.B. für
+    Löschanfragen per E-Mail). Umfang wie DELETE /api/users/me.
+    ---
+    tags:
+      - Users
+    security:
+      - sessionAuth: []
+    parameters:
+      - name: user_id
+        in: path
+        type: integer
+        required: true
+    responses:
+      200:
+        description: Konto gelöscht.
+        schema:
+          $ref: '#/definitions/SuccessResponse'
+      403:
+        description: Nicht berechtigt (auch für das eigene Konto - dafür DELETE /api/users/me).
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+      404:
+        description: Nicht gefunden.
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+      409:
+        description: Einziger Admin.
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+    """
+    if not _is_admin() or _is_self(user_id):
+        return jsonify(error="Nicht berechtigt."), 403
+    user = db.get_user(user_id)
+    if not user:
+        return jsonify(error="Nicht gefunden."), 404
+    if _last_admin(user):
+        return jsonify(error="Der einzige Admin kann nicht gelöscht werden."), 409
+    delete_account(user_id)
     return jsonify(success=True)

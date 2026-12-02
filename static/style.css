@@ -1529,7 +1529,8 @@ html.react-app .confirm-overlay {
     gap: 10px;
 }
 
-html.react-app .detail-actions .danger-btn {
+html.react-app .detail-actions .danger-btn,
+html.react-app .delete-account .danger-btn {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -1545,7 +1546,8 @@ html.react-app .detail-actions .danger-btn {
     cursor: pointer;
 }
 
-html.react-app .detail-actions .danger-btn:hover {
+html.react-app .detail-actions .danger-btn:hover,
+html.react-app .delete-account .danger-btn:hover:not(:disabled) {
     background: var(--danger-bg);
 }
 
@@ -2417,4 +2419,14 @@ html.react-app .pdf-viewer-page-nav input {
     gap: 8px;
     align-items: flex-start;
     font-weight: 600;
+}
+
+/* Konto löschen (Profil): Button unter dem Passwortfeld, deaktiviert ohne Passwort. */
+html.react-app .delete-account .danger-btn {
+    margin-top: 12px;
+}
+
+html.react-app .delete-account .danger-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
