@@ -36,11 +36,22 @@ Startet App, PostgreSQL, Vite und den TLS-Proxy (HAProxy).
 |---|---|
 | `https://localhost:8444` | **Oberfläche** über den Proxy. Selbstsigniertes Zertifikat (Service `certgen`, `proxy/certs/`), Browser-Warnung einmal bestätigen |
 | `http://localhost:5174` | Vite direkt, ohne TLS-Fingerprint |
-| `http://localhost:5004` | JSON-API und Swagger |
+| `http://localhost:5004` | JSON-API und Swagger (nur Entwicklung) |
 
 - **Daten:** DB im Volume `stellenmarkt-su_aiproject_postgres_data`, Dateien unter `./data`.
 - **Code-Änderungen** übernimmt der Flask-Reloader (Quellordner sind gemountet, `tests/` nicht). `.env`-Änderungen: `docker compose up -d app`. `requirements.txt`/`Dockerfile`: `docker compose up -d --build app`.
-- **Betrieb mit gunicorn:** `FLASK_DEBUG=0` in der `.env`, dann `docker compose up -d --build app` (2 Prozesse × 4 Threads, 120 s Timeout, `gunicorn.conf.py`, anpassbar über `GUNICORN_*`). Code-Änderungen erst nach `docker compose restart app`.
+
+### Betrieb
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+`docker-compose.prod.yml` (Docker Compose ≥ 2.24.4) ergänzt das Entwicklungs-Setup:
+- **App** mit gunicorn (`FLASK_DEBUG=0`: 2 Prozesse × 4 Threads, 120 s Timeout, `gunicorn.conf.py`, anpassbar über `GUNICORN_*`), ohne Debugger und ohne Swagger. Der Code kommt aus dem Image, gemountet bleibt nur `./data`; Code-Änderungen brauchen also `--build`.
+- **Frontend** als fertiger Build: `frontend-build` baut einmalig nach `frontend/dist`, nginx liefert ihn aus (`frontend/nginx.conf`) statt des Vite-Entwicklungsservers.
+- **Nach außen nur der TLS-Proxy** (8444). Postgres, App und Frontend sind nur im Docker-Netz erreichbar.
+- **Das Image** enthält keine Personendaten und Schlüssel: `data/`, `backups/` und `proxy/certs/` stehen in `.dockerignore`.
 
 ### Lokal ohne Docker
 
@@ -64,6 +75,7 @@ Unter Windows startet die App lokal nicht, weil WeasyPrint GTK/Pango/Cairo brauc
 | `SECRET_KEY` | Flask-Session-Secret |
 | `PROXY_SHARED_SECRET` | Geheimnis zwischen TLS-Proxy und Flask (`python -c "import secrets;print(secrets.token_hex(32))"`). Ohne Wert werden TLS-Fingerprint und `X-Forwarded-For` ignoriert |
 | `FLASK_DEBUG` | `1` (Standard) = Entwicklungsserver mit Debugger, **nie öffentlich** (Debugger erlaubt Codeausführung). `0` = gunicorn |
+| `SWAGGER_ENABLED` | Optional. Swagger (`/apidocs/`, `/apispec.json`) ist standardmäßig nur bei `FLASK_DEBUG=1` aktiv, `1` erzwingt es, `0` schaltet es ab |
 
 Nur `.env.example` ist versioniert.
 
@@ -144,7 +156,7 @@ data/                      Generierte/hochgeladene Dateien (nicht in Git)
 
 ### API und Frontend
 
-- **Swagger UI:** `http://localhost:5004/apidocs/` (nur `/api/*`). Erst `POST /api/auth/login` per „Try it out“ ausführen, Auth läuft über das Session-Cookie.
+- **Swagger UI** (nur Entwicklung bzw. `SWAGGER_ENABLED=1`): `http://localhost:5004/apidocs/` (nur `/api/*`). Erst `POST /api/auth/login` per „Try it out“ ausführen, Auth läuft über das Session-Cookie.
 - **Verschlankte Antworten:** ohne `password_hash`, `embedding` und Lebenslauf-`content`. Lebenslauf-PDFs nur über die besitzergeprüfte Route `/resumes/<id>/file`.
 - **Uploads:** PDF, .docx, .odt bis 10 MB (`.doc` bewusst nicht), Originale unter `data/resumes/` bzw. `data/joboffers/`.
 - **Einträge pro Seite:** `frontend/src/config.js`.
@@ -255,7 +267,7 @@ Ablehnungen liefern `{error, reason, retry_after}` plus `Retry-After`, die Start
 
 **Bot-Signale** (`services/bot_signals.py`): TLS-Fingerprint passt nicht zum User-Agent (HAProxy reicht den ClientHello als `X-TLS-*`-Header weiter; Chrome/Edge/Safari senden GREASE, Firefox `record_size_limit`), Nicht-Browser-User-Agent, fehlende Browser-Header (`Sec-Fetch-*`, `Accept-Language`, `Origin`, `Sec-CH-UA`), kein Geräte-Cookie bzw. Fingerprint. Proxy-Header zählen nur mit korrektem `X-Proxy-Secret`. Protokoll in `assistant_requests` (2 Tage), Sperren in `assistant_bans` (aufheben: `DELETE FROM assistant_bans;`).
 
-**Grenzen:** curl-impersonate kann Browser-ClientHellos nachbilden; unter Docker Desktop teilen alle lokalen Clients eine IP; baugleiche Geräte können sich einen Fingerprint teilen. Im Betrieb nur Port 8444 veröffentlichen, sonst umgehen Anfragen an 5004/5174 den TLS-Check.
+**Grenzen:** curl-impersonate kann Browser-ClientHellos nachbilden; unter Docker Desktop teilen alle lokalen Clients eine IP; baugleiche Geräte können sich einen Fingerprint teilen. Im Betrieb ist nur Port 8444 veröffentlicht (`docker-compose.prod.yml`), sonst umgingen Anfragen an 5004/5174 den TLS-Check.
 
 ### Maskierung personenbezogener Daten
 

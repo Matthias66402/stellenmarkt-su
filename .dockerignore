@@ -5,7 +5,15 @@ __pycache__
 .idea
 .env
 docker-compose.yml
+docker-compose.prod.yml
 Dockerfile
-node_modules
-frontend/node_modules
-frontend/dist
+# Personenbezogene Daten und Geheimnisse gehören nie ins Image:
+# hochgeladene/erzeugte Dateien (zur Laufzeit gemountet), DB-Backups,
+# TLS-Schlüssel des Proxys.
+data
+backups
+proxy/certs
+# Das Frontend läuft in einem eigenen Container.
+frontend
+*.odp
+.~lock.*#

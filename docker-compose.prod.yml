@@ -1,0 +1,50 @@
+# Betrieb: Ergänzt docker-compose.yml, Start mit
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# - App mit gunicorn (FLASK_DEBUG=0), ohne Debugger und ohne Swagger
+# - Code aus dem Image statt gemountetem Quellcode (nur ./data bleibt gemountet)
+# - Frontend als fertiger Build über nginx statt Vite-Entwicklungsserver
+# - Nach außen nur der TLS-Proxy (8444); Postgres, App und Frontend sind nur
+#   im Docker-Netz erreichbar (sonst umgehen Anfragen den TLS-Check)
+# Braucht Docker Compose >= 2.24.4 (!reset/!override).
+
+services:
+  postgres:
+    ports: !reset []
+
+  app:
+    environment:
+      FLASK_DEBUG: "0"
+      SWAGGER_ENABLED: "0"
+      LANGFUSE_TRACING_ENVIRONMENT: ${LANGFUSE_TRACING_ENVIRONMENT:-production}
+    ports: !reset []
+    volumes: !override
+      - ./data:/app/data
+
+  # Einmalig: Frontend bauen (frontend/dist, nicht in Git), beendet sich danach.
+  frontend-build:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run build"
+    environment:
+      # Leer = relative Pfade, same-origin hinter dem TLS-Proxy.
+      VITE_API_BASE_URL: ""
+    volumes:
+      - ./frontend:/app
+      # Eigene node_modules im Container (anonymes Volume), damit npm ci die
+      # node_modules im Projektordner nicht anfasst.
+      - /app/node_modules
+
+  frontend:
+    image: nginx:1.27-alpine
+    working_dir: /
+    command: ["nginx", "-g", "daemon off;"]
+    environment: !reset {}
+    ports: !reset []
+    volumes: !override
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: !override
+      frontend-build:
+        condition: service_completed_successfully
+      app:
+        condition: service_started

@@ -64,7 +64,11 @@ app.config["SWAGGER"] = {
     "uiversion": 3,
     "specs_route": "/apidocs/",
 }
-swagger = Swagger(app, config={
+# Swagger UI und Spec (/apidocs/, /apispec.json) nur in der Entwicklung
+# (FLASK_DEBUG=1) oder ausdrücklich per SWAGGER_ENABLED=1 - im Betrieb würde die
+# Spec allen die komplette API-Oberfläche inkl. Parameter offenlegen.
+SWAGGER_ENABLED = os.environ.get("SWAGGER_ENABLED", os.environ.get("FLASK_DEBUG", "0")) == "1"
+swagger = None if not SWAGGER_ENABLED else Swagger(app, config={
     "headers": [],
     "specs": [
         {
