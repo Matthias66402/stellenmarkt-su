@@ -17,6 +17,7 @@ class Resume(Base):
     match_profile_version = Column(Integer)
     embedding = Column(Vector(1536))
     deleted = Column(Boolean, nullable=False, default=False, server_default="false")
+    deleted_at = Column(DateTime)
     # Auf diese Stelle zugeschnittene Version (NULL = allgemeine Version). Zählt im
     # Matching nur für die Zielstelle, siehe find_matching_resumes.
     target_job_id = Column(Integer, ForeignKey("jobs.id"))
@@ -60,13 +61,15 @@ def list_resumes_for_user(user_id):
 
 
 def delete_resume(resume_id):
-    """"Löschen" deaktiviert den Lebenslauf nur noch (deleted=true) statt die
-    Zeile zu entfernen - get_resume/list_resumes_for_user/find_matching_resumes
-    blenden ihn dadurch überall aus."""
+    """"Löschen" blendet den Lebenslauf aus (deleted=true) - get_resume/
+    list_resumes_for_user/find_matching_resumes ignorieren ihn dadurch überall.
+    Nach DELETED_RETENTION_DAYS entfernt services/retention.py ihn samt Datei
+    endgültig."""
     with get_session() as session:
         resume = session.get(Resume, resume_id)
-        if resume is not None:
+        if resume is not None and not resume.deleted:
             resume.deleted = True
+            resume.deleted_at = func.current_timestamp()
 
 
 def find_matching_resumes(embedding, top_k=5, min_similarity=MIN_MATCH_SIMILARITY, job_id=None):

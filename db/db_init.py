@@ -55,6 +55,9 @@ _RESUME_COLUMNS = {
     # Auf eine Stelle zugeschnittene Lebenslauf-Version (NULL = allgemeine Version),
     # siehe services/resume_tailoring_service.py.
     "target_job_id": "INT REFERENCES jobs(id)",
+    # Zeitpunkt des "Löschens" (deleted=true); nach DELETED_RETENTION_DAYS
+    # entfernt services/retention.py die Zeile samt Datei endgültig.
+    "deleted_at": "TIMESTAMP",
 }
 
 
@@ -321,6 +324,30 @@ def init_db():
                 )
             """)
             cur.execute("CREATE INDEX IF NOT EXISTS cover_letters_user_job_idx ON cover_letters (user_id, job_id)")
+            # Löschfristen (services/retention.py): Zeitpunkt des Ausblendens;
+            # Anschreiben überleben das endgültige Löschen ihrer Lebenslauf-
+            # Version (resume_id wird dann NULL).
+            cur.execute("ALTER TABLE cover_letters ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP")
+            cur.execute("ALTER TABLE cover_letters ALTER COLUMN resume_id DROP NOT NULL")
+            # Schon vor Einführung der Frist ausgeblendete Einträge: Frist läuft ab jetzt.
+            for table in ("resumes", "cover_letters"):
+                cur.execute(f"UPDATE {table} SET deleted_at = CURRENT_TIMESTAMP WHERE deleted AND deleted_at IS NULL")
+
+            # Letzte Aktivität je Nutzer (services/retention.py, Löschung
+            # inaktiver Konten) - eigene Tabelle, damit users.updated_at nicht
+            # bei jedem Seitenaufruf springt. Bestehende Nutzer gelten ab jetzt
+            # als aktiv.
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS user_activity (
+                    user_id INT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                    last_seen_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    inactivity_warned_at TIMESTAMP
+                )
+            """)
+            cur.execute("""
+                INSERT INTO user_activity (user_id)
+                SELECT id FROM users ON CONFLICT (user_id) DO NOTHING
+            """)
 
             # Bot-Schutz/Quotas des KI-Assistenten (services/assistant_guard.py):
             # jede Anfrage (auch abgelehnte) wird protokolliert, Sperren separat.

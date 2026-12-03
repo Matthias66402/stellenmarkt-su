@@ -36,6 +36,8 @@ def get_legal():
       - Legal
     responses:
       200:
-        description: Angaben aus LEGAL_* der .env; missing listet fehlende Pflichtangaben.
+        description: Angaben aus LEGAL_* der .env; missing listet fehlende Pflichtangaben, retention die Löschfristen.
     """
-    return jsonify(legal_info())
+    from services.retention import settings  # erst hier: zieht db/account_service nach
+
+    return jsonify({**legal_info(), "retention": settings()})

@@ -1,0 +1,111 @@
+"""Tests für services/retention.py (Löschfristen) und die Aktivitätserfassung
+in services/auth_service.py. Ohne DB und ohne SMTP (db.*/mailer werden ersetzt).
+
+Aufruf im Projektverzeichnis: python -m unittest discover tests
+"""
+import os
+import unittest
+from datetime import timedelta
+from unittest import mock
+
+from flask import Flask, session
+
+import services.auth_service as auth
+import services.retention as retention
+
+INACTIVE = {"id": 9, "email": "alt@example.test", "first_name": "Alt"}
+
+
+class RetentionTest(unittest.TestCase):
+    def setUp(self):
+        patches = [
+            mock.patch.object(retention.db, "purge_deleted", return_value=(2, 1, ["/tools/resume/x.pdf"])),
+            mock.patch.object(retention, "_delete_resume_files", return_value=1),
+            mock.patch.object(retention.db, "inactive_users", return_value=[]),
+            mock.patch.object(retention.db, "mark_inactivity_warned"),
+            mock.patch.object(retention, "delete_account"),
+            mock.patch.object(retention.mailer, "send_mail"),
+            mock.patch.object(retention.mailer, "configured", return_value=True),
+        ]
+        (self.purge, self.files, self.inactive, self.mark, self.delete, self.send,
+         self.smtp_ok) = [p.start() for p in patches]
+        for p in patches:
+            self.addCleanup(p.stop)
+
+    def _env(self, **values):
+        return mock.patch.dict(os.environ, {k: str(v) for k, v in values.items()})
+
+    def test_purges_after_retention_days(self):
+        with self._env(DELETED_RETENTION_DAYS=30, INACTIVE_ACCOUNT_MONTHS=0):
+            summary = retention.run_retention()
+        self.purge.assert_called_once_with(timedelta(days=30))
+        self.files.assert_called_once_with(["/tools/resume/x.pdf"])
+        self.assertEqual(summary, {"resumes_purged": 2, "cover_letters_purged": 1, "files_deleted": 1,
+                                   "warned": 0, "accounts_deleted": 0})
+
+    def test_inactive_accounts_off_by_default(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("INACTIVE_ACCOUNT_MONTHS", None)
+            retention.run_retention()
+        self.inactive.assert_not_called()
+        self.delete.assert_not_called()
+
+    def test_no_deletion_without_smtp(self):
+        self.smtp_ok.return_value = False
+        with self._env(INACTIVE_ACCOUNT_MONTHS=12):
+            summary = retention.run_retention()
+        self.inactive.assert_not_called()
+        self.delete.assert_not_called()
+        self.assertEqual(summary["accounts_deleted"], 0)
+
+    def test_warns_first_then_deletes_after_warning_period(self):
+        # 1. Aufruf: bereits gewarnt und Frist abgelaufen -> löschen; 2.: neu inaktiv -> warnen
+        self.inactive.side_effect = [[{**INACTIVE, "id": 8}], [INACTIVE]]
+        with self._env(INACTIVE_ACCOUNT_MONTHS=12, INACTIVE_WARNING_DAYS=30):
+            summary = retention.run_retention()
+        first, second = self.inactive.call_args_list
+        self.assertEqual(first.kwargs["warned_before"], timedelta(days=30))
+        self.assertEqual(first.args[0], timedelta(days=360))
+        self.assertNotIn("warned_before", second.kwargs)
+        self.delete.assert_called_once_with(8)
+        self.send.assert_called_once()
+        self.assertEqual(self.send.call_args.args[0], "alt@example.test")
+        self.mark.assert_called_once_with(9)
+        self.assertEqual((summary["warned"], summary["accounts_deleted"]), (1, 1))
+
+    def test_failed_mail_is_not_marked(self):
+        self.inactive.side_effect = [[], [INACTIVE]]
+        self.send.side_effect = OSError("SMTP down")
+        with self._env(INACTIVE_ACCOUNT_MONTHS=12):
+            summary = retention.run_retention()
+        self.mark.assert_not_called()
+        self.assertEqual(summary["warned"], 0)
+
+    def test_dry_run_changes_nothing(self):
+        self.inactive.side_effect = [[{**INACTIVE, "id": 8}], [INACTIVE]]
+        with self._env(INACTIVE_ACCOUNT_MONTHS=12):
+            summary = retention.run_retention(dry_run=True)
+        self.purge.assert_not_called()
+        self.delete.assert_not_called()
+        self.send.assert_not_called()
+        self.assertEqual((summary["warned"], summary["accounts_deleted"]), (1, 1))
+
+
+class ActivityTest(unittest.TestCase):
+    def test_request_with_login_touches_activity(self):
+        app = Flask(__name__)
+        app.secret_key = "test"
+        user = {"id": 4, "short_name": "HK", "role": "user", "customer_id": None, "password_hash": "h"}
+        with app.test_request_context(), \
+                mock.patch.object(auth.db, "get_user", return_value=user), \
+                mock.patch.object(auth.db, "touch_user_activity") as touch:
+            auth.log_in_user(user)
+            auth.refresh_session_user()
+            touch.assert_called_once_with(4)
+            touch.side_effect = RuntimeError("DB weg")
+            auth.refresh_session_user()  # darf nicht scheitern
+            self.assertEqual(session["user_id"], 4)
+
+
+if __name__ == "__main__":
+    unittest.main()

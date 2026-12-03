@@ -12,10 +12,12 @@ class CoverLetter(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     job_id = Column(Integer, ForeignKey("jobs.id"), nullable=False)
-    resume_id = Column(Integer, ForeignKey("resumes.id"), nullable=False)
+    # NULL, wenn die Lebenslauf-Version inzwischen endgültig gelöscht ist.
+    resume_id = Column(Integer, ForeignKey("resumes.id"))
     content = Column(Text, nullable=False)
     created_at = Column(DateTime, nullable=False, server_default=func.current_timestamp())
     deleted = Column(Boolean, nullable=False, default=False, server_default="false")
+    deleted_at = Column(DateTime)
 
 
 def create_cover_letter(user_id, job_id, resume_id, content):
@@ -44,8 +46,10 @@ def list_cover_letters(user_id, job_id):
 
 
 def delete_cover_letter(letter_id):
-    """Wie bei Lebensläufen nur deaktivieren (deleted=true)."""
+    """Wie bei Lebensläufen erst ausblenden, endgültig nach der Löschfrist
+    (services/retention.py)."""
     with get_session() as session:
         letter = session.get(CoverLetter, letter_id)
-        if letter is not None:
+        if letter is not None and not letter.deleted:
             letter.deleted = True
+            letter.deleted_at = func.current_timestamp()

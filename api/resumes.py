@@ -26,6 +26,7 @@ def _serialize_resume(row):
     row.pop("embedding", None)
     row.pop("match_profile", None)
     row.pop("content", None)
+    row.pop("deleted_at", None)
     return row
 
 
@@ -398,6 +399,7 @@ def _serialize_cover_letter(row):
     if row.get("created_at") is not None and hasattr(row["created_at"], "isoformat"):
         row["created_at"] = row["created_at"].isoformat()
     row.pop("deleted", None)
+    row.pop("deleted_at", None)
     return row
 
 

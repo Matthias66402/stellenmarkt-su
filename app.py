@@ -11,7 +11,7 @@ import os
 
 import db
 from document_extraction import extract_document_text, ALLOWED_DOCUMENT_UPLOAD_EXTENSIONS
-from services import resume_service, joboffer_service
+from services import resume_service, joboffer_service, retention
 from services.ai_clients import openai_client
 from services.pii_masking import install_log_masking
 from services.assistant_service import DEFAULT_MODEL
@@ -155,6 +155,8 @@ if not _dev_mode and legal_info()["missing"]:
     app.logger.warning("Impressum/Datenschutzerklärung unvollständig, fehlende Angaben in der .env: %s",
                        ", ".join(legal_info()["missing"]))
 db.init_db()
+# Löschfristen täglich im Hintergrund anwenden (services/retention.py).
+retention.start_scheduler()
 
 # Kurzbeschreibung je Seite der React-Oberfläche für den KI-Assistenten. Anders
 # als früher (Stand: reine Flask-Templates) nicht mehr automatisch aus

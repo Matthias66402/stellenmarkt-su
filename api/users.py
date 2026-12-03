@@ -31,6 +31,7 @@ def _serialize_resume(row):
     row.pop("embedding", None)
     row.pop("match_profile", None)
     row.pop("content", None)
+    row.pop("deleted_at", None)
     return row
 
 
@@ -70,8 +71,15 @@ def list_users():
     if not user_read_permission():
         return jsonify(error="Nicht berechtigt - Bitte kontaktieren Sie uns für weitere Informationen."), 403
     # 'customer' sieht nur Bewerber:innen, die der Anzeige zugestimmt haben.
+    users = [_serialize_user(u) for u in db.list_users(visible_candidates_only=not _is_admin())]
+    # Letzte Aktivität (Löschfristen, services/retention.py) nur für Admins.
+    if _is_admin():
+        last_seen = db.last_seen_by_user()
+        for user in users:
+            seen = last_seen.get(user["id"])
+            user["last_seen_at"] = seen.isoformat() if seen else None
     return jsonify(
-        users=[_serialize_user(u) for u in db.list_users(visible_candidates_only=not _is_admin())],
+        users=users,
         roles=ROLES,
         customers=[_serialize_dates(dict(c)) for c in db.list_customers()],
     )

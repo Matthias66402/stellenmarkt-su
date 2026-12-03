@@ -1,8 +1,11 @@
 import hashlib
+import logging
 
 from flask import session
 
 import db
+
+_logger = logging.getLogger(__name__)
 
 
 def _auth_stamp(user):
@@ -56,3 +59,13 @@ def refresh_session_user():
     session["user_role"] = user["role"]
     session["user_customer_id"] = user.get("customer_id")
     session["user_short_name"] = user["short_name"]
+    _touch_activity(user_id)
+
+
+def _touch_activity(user_id):
+    """Letzte Aktivität für die Löschfristen (services/retention.py) - darf die
+    Anfrage nie scheitern lassen."""
+    try:
+        db.touch_user_activity(user_id)
+    except Exception as e:  # noqa: BLE001
+        _logger.warning("Aktivität von Nutzer %s nicht gespeichert: %s", user_id, e)

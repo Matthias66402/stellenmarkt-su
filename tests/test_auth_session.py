@@ -18,6 +18,12 @@ USER = {"id": 4, "short_name": "HK", "role": "customer", "customer_id": 2, "pass
 
 
 class AuthSessionTest(unittest.TestCase):
+    def setUp(self):
+        # Aktivitätserfassung (Löschfristen) schreibt in die DB - hier nicht nötig.
+        patch = mock.patch.object(auth.db, "touch_user_activity")
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def test_login_clears_old_data_keeps_device_and_is_permanent(self):
         with _app.test_request_context():
             session.update(device_id="dev1", user_role="admin", leftover="x")

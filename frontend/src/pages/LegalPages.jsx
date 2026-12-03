@@ -96,6 +96,11 @@ export function ImprintPage() {
 
 export function PrivacyPage() {
     const legal = useLegal()
+    const retention = legal?.retention ?? {
+        deleted_retention_days: 30,
+        inactive_account_months: 0,
+        inactive_warning_days: 30,
+    }
     return (
         <div className="detail-page legal-page">
             <DetailHeader title="Datenschutzerklärung" meta={<span>Stand: {STAND}</span>} />
@@ -248,11 +253,20 @@ export function PrivacyPage() {
                     Dateien, Matching-Profile, Anschreiben und der Assistent-Verlauf sofort
                     und endgültig gelöscht, die deinem Konto zugeordneten Protokolle der
                     KI-Aufrufe bei Langfuse ebenfalls.
-                    Einzeln gelöschte Lebensläufe werden sofort ausgeblendet; ihre
-                    endgültige Löschung erfolgt derzeit auf Anfrage an{' '}
-                    <Value legal={legal} field="email" envName="LEGAL_EMAIL" />. Kürzere
-                    Fristen für Assistent und Missbrauchsschutz siehe Abschnitt 3.
-                    Verschlüsselte Datensicherungen werden nach 14 Tagen überschrieben.
+                    Einzeln gelöschte Lebensläufe und Anschreiben werden sofort
+                    ausgeblendet und nach {retention.deleted_retention_days} Tagen
+                    endgültig gelöscht (auf Anfrage auch früher). Kürzere Fristen für
+                    Assistent und Missbrauchsschutz siehe Abschnitt 3. Verschlüsselte
+                    Datensicherungen werden nach 14 Tagen überschrieben.
+                </p>
+                <p>
+                    Wir speichern, wann du die Plattform zuletzt genutzt hast (höchstens
+                    stündlich aktualisiert).{' '}
+                    {retention.inactive_account_months > 0
+                        ? `Nutzt du dein Konto ${retention.inactive_account_months} Monate lang nicht, schicken wir dir eine E-Mail; meldest du dich danach ${retention.inactive_warning_days} Tage lang nicht an, löschen wir dein Konto vollständig.`
+                        : 'Daraus ergibt sich derzeit keine automatische Löschung.'}{' '}
+                    Rechtsgrundlage: Art. 6 Abs. 1 lit. b und Art. 5 Abs. 1 lit. e DSGVO
+                    (Speicherbegrenzung).
                 </p>
 
                 <h2>8. Deine Rechte</h2>
