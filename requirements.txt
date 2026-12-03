@@ -1,5 +1,5 @@
 Flask
-gunicorn>=23  # Server für den Betrieb (FLASK_DEBUG=0, gunicorn.conf.py)
+gunicorn>=27.0.1  # Server für den Betrieb (FLASK_DEBUG=0, gunicorn.conf.py)
 Flask-Cors
 flasgger
 groq
