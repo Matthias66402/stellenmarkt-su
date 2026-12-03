@@ -18,6 +18,7 @@ import ResumeViewerWindow from '../components/ResumeViewerWindow'
 import CoverLetterPanel from '../components/CoverLetterPanel'
 import { formatDate, jobStatus } from '../components/JobTable'
 import { useConfirm } from '../components/ConfirmProvider'
+import MatchDisclaimer from '../components/MatchDisclaimer'
 
 export default function JobEditPage() {
     const { user } = useOutletContext()
@@ -291,6 +292,7 @@ export default function JobEditPage() {
                                     </div>
                                 </div>
                             </div>
+                            <MatchDisclaimer audience="employer" />
                             {job.matching_resumes.length > 0 ? (
                                 <ul className="match-list">
                                     {job.matching_resumes.map((m) => (

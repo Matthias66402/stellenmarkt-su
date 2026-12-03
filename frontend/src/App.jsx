@@ -112,6 +112,17 @@ export default function App() {
                             Nutzer
                         </Link>
                     )}
+                    {user?.role === 'admin' && (
+                        <Link
+                            to="/reviews"
+                            className={navClass(
+                                location.pathname.startsWith('/reviews'),
+                            )}
+                        >
+                            <i className="fa-solid fa-scale-balanced text-[#76A250]" />{' '}
+                            Prüfanfragen
+                        </Link>
+                    )}
                     {user === undefined && (
                         <span style={{ marginLeft: 'auto' }}>Lade …</span>
                     )}

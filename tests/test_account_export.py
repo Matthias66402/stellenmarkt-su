@@ -40,6 +40,7 @@ def _rows():
         "match_explanations": [{"job_id": 3, "resume_id": 1, "summary": "passt"}],
         "cover_letters": [{"id": 5, "job_id": 3, "resume_id": None, "content": "Sehr geehrte ..."}],
         "assistant_requests": [{"id": 9, "user_id": 7, "ip": "203.0.113.1", "allowed": True}],
+        "review_requests": [{"id": 4, "user_id": 7, "job_id": 3, "message": "Bitte pruefen", "status": "open"}],
         "job_positions": {3: "Bilanzbuchhalterin"},
     }
 

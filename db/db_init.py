@@ -406,5 +406,25 @@ def init_db():
                     f"CREATE INDEX IF NOT EXISTS login_failures_{column}_idx "
                     f"ON login_failures ({column}, created_at)"
                 )
+
+            # Anfragen auf menschliche Prüfung einer Matching-Einschätzung
+            # (KI-Verordnung Art. 14, DSGVO Art. 22), models/review_request.py.
+            # Gelöscht mit dem Konto (models/account.py).
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS review_requests (
+                    id SERIAL PRIMARY KEY,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    user_id INT NOT NULL REFERENCES users(id),
+                    job_id INT REFERENCES jobs(id) ON DELETE SET NULL,
+                    resume_id INT REFERENCES resumes(id) ON DELETE SET NULL,
+                    similarity VARCHAR(10),
+                    message TEXT NOT NULL,
+                    status VARCHAR(20) NOT NULL DEFAULT 'open',
+                    handled_at TIMESTAMP,
+                    handled_by INT REFERENCES users(id) ON DELETE SET NULL,
+                    admin_note TEXT
+                )
+            """)
+            cur.execute("CREATE INDEX IF NOT EXISTS review_requests_status_idx ON review_requests (status, created_at)")
     finally:
         conn.close()

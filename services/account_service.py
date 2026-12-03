@@ -205,7 +205,7 @@ Inhalt
   konto, stellenanbieter, letzte_aktivitaet, lebenslaeufe (alle Versionen inkl.
   Text und Matching-Profil, auch ausgeblendete), ki_begruendungen,
   anschreiben, assistent_verlauf, assistent_anfragen (Missbrauchsschutz),
-  fehlgeschlagene_anmeldungen.
+  pruefanfragen (deine Anfragen auf menschliche Prüfung), fehlgeschlagene_anmeldungen.
 - lebenslaeufe/: die Dateien deiner Lebensläufe ({len(files)} Datei(en)).
 
 Nicht enthalten
@@ -254,7 +254,7 @@ def export_account(user_id):
             files[name] = path
             resume["datei_im_export"] = f"lebenslaeufe/{name}"
     positions = rows.pop("job_positions")
-    for row in rows["match_explanations"] + rows["cover_letters"]:
+    for row in rows["match_explanations"] + rows["cover_letters"] + rows["review_requests"]:
         row["stelle"] = positions.get(row["job_id"])
     for resume in rows["resumes"]:
         if resume.get("target_job_id"):
@@ -271,6 +271,7 @@ def export_account(user_id):
         "anschreiben": rows["cover_letters"],
         "assistent_verlauf": _assistant_history(user),
         "assistent_anfragen": rows["assistant_requests"],
+        "pruefanfragen": rows["review_requests"],
         "fehlgeschlagene_anmeldungen": failures,
     }
 

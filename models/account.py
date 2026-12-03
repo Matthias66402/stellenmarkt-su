@@ -11,6 +11,7 @@ from models.job import Job
 from models.match_explanation import MatchExplanation
 from models.resume import Resume
 from models.retention import UserActivity
+from models.review_request import ReviewRequest
 from models.user import User
 
 
@@ -33,6 +34,7 @@ def delete_user_account(user_id):
         session.execute(delete(MatchExplanation).where(MatchExplanation.resume_id.in_(resume_ids)))
         session.execute(delete(CoverLetter).where(
             (CoverLetter.user_id == user_id) | CoverLetter.resume_id.in_(resume_ids)))
+        session.execute(delete(ReviewRequest).where(ReviewRequest.user_id == user_id))
         session.execute(delete(Resume).where(Resume.user_id == user_id))
         session.execute(update(AssistantRequest).where(AssistantRequest.user_id == user_id).values(user_id=None))
         session.execute(delete(User).where(User.id == user_id))
@@ -64,9 +66,15 @@ def export_user_rows(user_id):
                                   .order_by(CoverLetter.id)).all()
         requests = session.scalars(select(AssistantRequest).where(AssistantRequest.user_id == user_id)
                                    .order_by(AssistantRequest.id)).all()
+        reviews = session.scalars(select(ReviewRequest).where(ReviewRequest.user_id == user_id)
+                                  .order_by(ReviewRequest.id)).all()
         # Stellentitel, damit Begründungen und Anschreiben lesbar sind.
-        job_ids = {e.job_id for e in explanations} | {letter.job_id for letter in letters} |             {r.target_job_id for r in resumes if r.target_job_id}
-        positions = dict(session.execute(select(Job.id, Job.position).where(Job.id.in_(job_ids))).all())             if job_ids else {}
+        job_ids = ({e.job_id for e in explanations}
+                   | {letter.job_id for letter in letters}
+                   | {r.job_id for r in reviews if r.job_id}
+                   | {r.target_job_id for r in resumes if r.target_job_id})
+        positions = (dict(session.execute(select(Job.id, Job.position).where(Job.id.in_(job_ids))).all())
+                     if job_ids else {})
         return {
             "user": to_dict(user),
             "customer": to_dict(session.get(Customer, user.customer_id)) if user.customer_id else None,
@@ -75,6 +83,8 @@ def export_user_rows(user_id):
             "match_explanations": [to_dict(e) for e in explanations],
             "cover_letters": [to_dict(letter) for letter in letters],
             "assistant_requests": [to_dict(r) for r in requests],
+            # handled_by (ID eines Admins) bleibt drin - Name/E-Mail des Admins nicht.
+            "review_requests": [to_dict(r) for r in reviews],
             "job_positions": positions,
         }
 

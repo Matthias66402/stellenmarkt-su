@@ -281,6 +281,14 @@ export function PrivacyPage() {
                     können Fehler enthalten.
                 </p>
                 <p>
+                    Hältst du eine Einschätzung für falsch, kannst du unter „Warum passt
+                    das?“ eine menschliche Prüfung anfordern. Ein Administrator prüft
+                    Einschätzung, Begründung und Lebenslauf und teilt dir das Ergebnis
+                    unter „Meine Lebensläufe“ mit. Wir speichern dazu deine Nachricht, die
+                    betroffene Stelle, den damaligen Prozentwert und das Ergebnis, bis du
+                    dein Konto löschst (Art. 6 Abs. 1 lit. b und c DSGVO).
+                </p>
+                <p>
                     Texte, die eine KI erstellt hat, kennzeichnen wir (Art. 50
                     KI-Verordnung): Stellenanzeigen, Lebensläufe und Anschreiben tragen
                     in der Anwendung den Hinweis „Mit KI erstellt“ bzw. „KI-Entwurf“, die

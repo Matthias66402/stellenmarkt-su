@@ -1,11 +1,15 @@
 import { useState } from 'react'
 import { apiGet } from '../api/client'
+import AiBadge from './AiBadge'
+import ReviewRequestForm from './ReviewRequestForm'
 
 // "Warum passt das?" unter einem Treffer (Stellen-Detailseite, Meine
 // Lebensläufe): lädt die KI-Begründung erst beim ersten Aufklappen
 // (GET /api/jobs/<jobId>/match-explanation/<resumeId>, serverseitig
 // zwischengespeichert) und behält sie danach für erneutes Aufklappen.
-export default function MatchExplanation({ jobId, resumeId }) {
+// canRequestReview: Bewerber:in sieht den eigenen Treffer und kann eine
+// menschliche Prüfung anfordern (ReviewRequestForm).
+export default function MatchExplanation({ jobId, resumeId, canRequestReview = false }) {
     const [open, setOpen] = useState(false)
     const [explanation, setExplanation] = useState(null)
     const [loading, setLoading] = useState(false)
@@ -54,6 +58,10 @@ export default function MatchExplanation({ jobId, resumeId }) {
                     {error && <p className="form-error">{error}</p>}
                     {explanation && (
                         <>
+                            <AiBadge
+                                label="KI-Begründung"
+                                title="Diese Begründung hat eine KI aus den Matching-Profilen erstellt. Sie kann Fehler enthalten und ersetzt keine Prüfung durch einen Menschen."
+                            />
                             <p className="match-explain-summary">
                                 {explanation.summary}
                             </p>
@@ -82,6 +90,9 @@ export default function MatchExplanation({ jobId, resumeId }) {
                                 </>
                             )}
                         </>
+                    )}
+                    {canRequestReview && (explanation || error) && (
+                        <ReviewRequestForm jobId={jobId} resumeId={resumeId} />
                     )}
                 </div>
             )}

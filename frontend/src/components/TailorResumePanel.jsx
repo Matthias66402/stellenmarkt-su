@@ -4,6 +4,7 @@ import { apiGet, apiPost } from '../api/client'
 import { formatDate } from './JobTable'
 import MatchExplanation from './MatchExplanation'
 import ResumeViewerWindow from './ResumeViewerWindow'
+import MatchDisclaimer from './MatchDisclaimer'
 
 // Längere Positionsnamen in der Versionsauswahl kürzen, damit die Auswahl in
 // die schmale Seitenspalte passt (voller Text steht im title-Attribut).
@@ -179,7 +180,9 @@ export default function TailorResumePanel({
                                         key={selectedResume.id}
                                         jobId={jobId}
                                         resumeId={selectedResume.id}
+                                        canRequestReview
                                     />
+                                    <MatchDisclaimer audience="applicant" />
                                 </>
                             ) : (
                                 <p className="side-empty">

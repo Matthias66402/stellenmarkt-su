@@ -26,4 +26,6 @@ from models.assistant_guard import (
 )
 from models.login_guard import LoginFailure, record_login_failure, login_failure_times, clear_login_failures, purge_login_failures
 from models.account import delete_user_account, export_user_rows, count_admins
+from models.review_request import (ReviewRequest, create_review_request, count_open_review_requests,
+                                   list_review_requests, get_review_request, resolve_review_request, admin_emails)
 from models.retention import UserActivity, touch_user_activity, last_seen_by_user, purge_deleted, inactive_users, mark_inactivity_warned

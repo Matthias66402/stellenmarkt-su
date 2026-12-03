@@ -6,6 +6,7 @@ import JobTable from '../components/JobTable'
 import JobForm from '../components/JobForm'
 import { useConfirm } from '../components/ConfirmProvider'
 import { DEFAULT_DISTANCE, DEFAULT_PER_PAGE, DISTANCE_OPTIONS } from '../config'
+import MatchDisclaimer from '../components/MatchDisclaimer'
 
 export default function JobsPage() {
     const { user } = useOutletContext()
@@ -283,6 +284,11 @@ export default function JobsPage() {
                 )}
             </form>
 
+            {(isJobSeeker || isAdmin || isCustomerUser) && (
+                <MatchDisclaimer
+                    audience={isJobSeeker ? 'applicant' : 'employer'}
+                />
+            )}
             <JobTable
                 jobs={data.jobs}
                 isAdmin={isAdmin}

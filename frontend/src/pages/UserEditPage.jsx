@@ -24,6 +24,7 @@ import MatchExplanation from '../components/MatchExplanation'
 import ResumeViewerWindow from '../components/ResumeViewerWindow'
 import UserForm from '../components/UserForm'
 import VisibilityConsent from '../components/VisibilityConsent'
+import MatchDisclaimer from '../components/MatchDisclaimer'
 
 export default function UserEditPage() {
     const { user, refreshUser } = useOutletContext()
@@ -318,6 +319,9 @@ export default function UserEditPage() {
                                     </div>
                                 </div>
                             </div>
+                            <MatchDisclaimer
+                                audience={isOwn ? 'applicant' : 'employer'}
+                            />
                             {matchingJob.similarity !== null ? (
                                 <ul className="match-list">
                                     <li>

@@ -24,6 +24,7 @@ from api.customers import customers_api
 from api.users import users_api
 from api.tools import tools_api
 from api.legal import legal_api, legal_info
+from api.review_requests import review_requests_api
 from api.resumes import resumes_api
 
 load_dotenv()
@@ -149,6 +150,7 @@ app.register_blueprint(users_api)
 app.register_blueprint(tools_api)
 app.register_blueprint(resumes_api)
 app.register_blueprint(legal_api)
+app.register_blueprint(review_requests_api)
 
 # Im Betrieb ohne vollständige Betreiberangaben (Impressum/Datenschutzerklärung) warnen.
 if not _dev_mode and legal_info()["missing"]:

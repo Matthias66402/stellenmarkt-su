@@ -37,6 +37,7 @@ export const apiPost = (path, body, headers) =>
     headers,
   })
 export const apiPut = (path, body) => request(path, { method: 'PUT', body: JSON.stringify(body) })
+export const apiPatch = (path, body) => request(path, { method: 'PATCH', body: JSON.stringify(body) })
 export const apiDelete = (path, body) =>
   request(path, { method: 'DELETE', ...(body ? { body: JSON.stringify(body) } : {}) })
 

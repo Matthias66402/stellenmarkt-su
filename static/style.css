@@ -2446,3 +2446,26 @@ html.react-app .data-export .subtle-btn {
     color: #2c3e5a;
     font-size: 0.85rem;
 }
+
+/* Matching als Vorschlag (KI-Verordnung Art. 14, DSGVO Art. 22):
+   MatchDisclaimer, ReviewRequestForm, Admin-Seite /reviews */
+.match-disclaimer {
+    margin: 0 0 10px;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    color: #5b5675;
+}
+.match-disclaimer i { color: #76A250; }
+.match-explain-body .ai-badge { margin-bottom: 6px; }
+.review-request-toggle { margin-top: 8px; font-size: 0.8rem; }
+.review-request-form { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.review-request-form label { font-size: 0.8rem; font-weight: 600; }
+.review-request-form textarea { width: 100%; font: inherit; font-size: 0.85rem; }
+.review-request-sent { margin-top: 8px; font-size: 0.8rem; }
+.review-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.review-item { border: 1px solid #e3e1ea; border-radius: 10px; padding: 12px 14px; background: #fff; }
+.review-item-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.review-item-meta { font-size: 0.8rem; color: #5b5675; }
+.review-item-message { margin: 8px 0; white-space: pre-wrap; }
+.review-item-note { margin: 6px 0 0; font-size: 0.85rem; color: #3f6a22; white-space: pre-wrap; }
+.review-item textarea { width: 100%; font: inherit; font-size: 0.85rem; }

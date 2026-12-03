@@ -18,6 +18,7 @@ import JobEditPage from './pages/JobEditPage.jsx'
 import CustomersPage from './pages/CustomersPage.jsx'
 import CustomerEditPage from './pages/CustomerEditPage.jsx'
 import UsersPage from './pages/UsersPage.jsx'
+import ReviewsPage from './pages/ReviewsPage.jsx'
 import UserEditPage from './pages/UserEditPage.jsx'
 import ToolResumePage from './pages/ToolResumePage.jsx'
 import ToolJobofferPage from './pages/ToolJobofferPage.jsx'
@@ -40,6 +41,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                         element={<CustomerEditPage />}
                     />
                     <Route path="users" element={<UsersPage />} />
+                    <Route path="reviews" element={<ReviewsPage />} />
                     <Route
                         path="users/:userId/edit"
                         element={<UserEditPage />}

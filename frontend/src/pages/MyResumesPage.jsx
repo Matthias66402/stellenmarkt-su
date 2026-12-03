@@ -7,6 +7,8 @@ import AiBadge from '../components/AiBadge'
 import { formatDate } from '../components/JobTable'
 import MatchExplanation from '../components/MatchExplanation'
 import VisibilityConsent from '../components/VisibilityConsent'
+import MatchDisclaimer from '../components/MatchDisclaimer'
+import MyReviewRequests from '../components/MyReviewRequests'
 
 export default function MyResumesPage() {
     const confirm = useConfirm()
@@ -397,6 +399,7 @@ export default function MyResumesPage() {
                                     </div>
                                 </div>
                             </div>
+                            <MatchDisclaimer audience="applicant" />
                             {matchingJobs.length > 0 ? (
                                 <ul className="match-list">
                                     {matchingJobs.map((m) => (
@@ -433,6 +436,7 @@ export default function MyResumesPage() {
                                                 key={`${selectedResume.id}-${m.id}`}
                                                 jobId={m.id}
                                                 resumeId={selectedResume.id}
+                                                canRequestReview
                                             />
                                         </li>
                                     ))}
@@ -444,6 +448,7 @@ export default function MyResumesPage() {
                             )}
                         </section>
                     )}
+                    <MyReviewRequests />
                 </aside>
             </div>
         </div>
