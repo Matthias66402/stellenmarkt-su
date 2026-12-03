@@ -105,9 +105,9 @@ Hinweise zu den Stellenanbietern:
 
 | Pflicht | Stand | Umsetzung bzw. Nachweis | offen |
 |---|---|---|---|
-| Art. 9 Risikomanagement | teilweise | `dsfa.md`, Fairness-Auswertung, Red-Team-Runner vor jedem Release | `risikomanagement.md` |
+| Art. 9 Risikomanagement | Entwurf | `risikomanagement.md` (Prozess, Register, Maßnahmen M1–M6, Prüfprotokoll), `dsfa.md` | Maßnahmen M1–M6 |
 | Art. 10 Daten und Daten-Governance | teilweise | Es wird nicht trainiert, daher gelten nach Abs. 6 nur die Anforderungen an Testdaten. Vorhanden: `eval/matching_labels.json`, `eval/fairness_cases.json` (22 synthetische Varianten). | `daten-governance.md`. Testdaten sind klein (58 echte Texte). |
-| Art. 11, Anhang IV Technische Dokumentation | offen | README, Kommentare in `models/base.py` und `match_profile_service.py` | `technische-dokumentation.md` |
+| Art. 11, Anhang IV Technische Dokumentation | Entwurf | `technische-dokumentation.md` | Modelle mit Datumsstand, Sperrdatei der Abhängigkeiten |
 | Art. 12, 19 Protokollierung | umgesetzt | `ai_decision_log`, `access_log`, 183 Tage, nur für die Administration (Phase 2, Schritt 3) | – |
 | Art. 13 Transparenz, Gebrauchsanweisung | umgesetzt | Seite `/ki-anleitung`, Bestätigung je `INSTRUCTIONS_VERSION` (Phase 2, Schritt 5) | `gebrauchsanweisung-betreiber.md` als Dokument |
 | Art. 14 Menschliche Aufsicht | umgesetzt | Hinweise an allen Listen, keine automatische Absage, Begründung, Antrag auf menschliche Prüfung (Phase 2, Schritt 2) | `menschliche-aufsicht.md` |

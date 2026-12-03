@@ -17,9 +17,9 @@ Datenschutzbeauftragte. Angaben, die nur der Betreiber kennt
 | [loeschkonzept.md](loeschkonzept.md) | DSGVO Art. 5 Abs. 1 e, 17 | Entwurf 03.12.2026 |
 | [auftragsverarbeiter.md](auftragsverarbeiter.md) | DSGVO Art. 28, 44 ff. | Entwurf 03.12.2026 |
 | datenschutzerklaerung.md, impressum.md | DSGVO Art. 13, DDG § 5 | geplant (Seiten bestehen schon) |
-| risikomanagement.md | KI-VO Art. 9 | geplant |
+| [risikomanagement.md](risikomanagement.md) | KI-VO Art. 9 | Entwurf 03.12.2026 |
 | daten-governance.md | KI-VO Art. 10 | geplant |
-| technische-dokumentation.md | KI-VO Art. 11, Anhang IV | geplant |
+| [technische-dokumentation.md](technische-dokumentation.md) | KI-VO Art. 11, Anhang IV | Entwurf 03.12.2026 |
 | gebrauchsanweisung-betreiber.md | KI-VO Art. 13 | geplant (Seite `/ki-anleitung` besteht) |
 | menschliche-aufsicht.md | KI-VO Art. 14 | geplant |
 | qualitaetsmanagement.md | KI-VO Art. 17, 18 | geplant |

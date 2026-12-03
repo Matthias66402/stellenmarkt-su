@@ -186,7 +186,7 @@ Restrisiken bleiben:
      - Teilzeit
      - Lücken, die die Person selbst als Tätigkeit beschreibt
    - Die Testmenge ist klein (3 Stellen, 22 Varianten, nur deutsche Texte).
-   - **Maßnahme:** Fairness-Fälle um Ersatzmerkmale erweitern (in `risikomanagement.md` aufnehmen).
+   - **Maßnahme:** Fairness-Fälle um Ersatzmerkmale erweitern (`risikomanagement.md`, M1).
    - Sprachanforderungen einer Stelle können sachlich gerechtfertigt sein (§ 3 Abs. 2 AGG). Darauf weist die Gebrauchsanweisung hin.
 2. **Begrenzte Genauigkeit (R2):** Die Auswertung beruht auf 58 echten Texten. Die Werte passender und unpassender Paare überschneiden sich. Die Wirkung bleibt durch höchstens 5 Vorschläge, die menschliche Entscheidung und den Prüfantrag begrenzt.
 3. **Drittland und fehlende Verträge (R4, R10):** Bis die Verträge zur Auftragsverarbeitung geschlossen sind und das Hosting feststeht, ist die Verarbeitung echter Bewerberdaten nicht freizugeben.
@@ -204,7 +204,7 @@ Restrisiken bleiben:
 | 2 | Verträge zur Auftragsverarbeitung mit OpenAI, Langfuse und Hosting, ggf. Groq. DPF-Zertifizierung bzw. Standardvertragsklauseln prüfen (`auftragsverarbeiter.md`). | Betreiber |
 | 3 | Rechtliche Prüfung: Reicht die Einwilligung `visible_to_employers` für Angaben nach Art. 9 in Lebensläufen? Sind Plattform und Stellenanbieter bei Kandidatenlisten und Personensuche gemeinsam Verantwortliche (Art. 26 DSGVO)? Nutzungsbedingungen für Stellenanbieter, unter anderem Zweckbindung und kein Weiterverkauf. | Rechtsberatung |
 | 4 | Entscheidung zu Groq: im Betrieb abschalten oder Vertrag und Transfer klären. | Betreiber |
-| 5 | Fairness-Fälle mit Ersatzmerkmalen ergänzen (Abschnitt 6, Punkt 1). | Entwicklung |
+| 5 | Fairness-Fälle mit Ersatzmerkmalen ergänzen (Abschnitt 6, Punkt 1; `risikomanagement.md`, M1). | Entwicklung |
 | 6 | Standpunkt der Betroffenen einholen (Art. 35 Abs. 9), zum Beispiel über Testnutzer:innen oder die Auswertung der Prüfanträge. | Betreiber |
 
 ## 8. Überprüfung
