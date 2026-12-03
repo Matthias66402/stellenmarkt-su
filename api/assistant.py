@@ -3,7 +3,7 @@ from uuid import uuid4
 from flask import Blueprint, current_app, jsonify, request, session
 
 from services import assistant_guard, assistant_memory
-from services.assistant_service import AVAILABLE_MODELS, DEFAULT_MODEL, ask_assistant
+from services.assistant_service import DEFAULT_MODEL, ask_assistant, models_for_session
 
 # Längere Fragen treiben die Token-Kosten, ohne für Fragen zur Website nötig zu sein.
 MAX_QUESTION_LENGTH = 1000
@@ -33,7 +33,7 @@ def get_assistant_info():
     # ohnehin signierten Flask-Session-Cookie. Wer /ask ohne vorheriges Laden
     # der Seite aufruft (typisch für Bots), hat keine und wird hart gedrosselt.
     session.setdefault("device_id", uuid4().hex)
-    return jsonify(models=AVAILABLE_MODELS, default_model=DEFAULT_MODEL,
+    return jsonify(models=models_for_session(), default_model=DEFAULT_MODEL,
                    has_history=assistant_memory.has_history())
 
 

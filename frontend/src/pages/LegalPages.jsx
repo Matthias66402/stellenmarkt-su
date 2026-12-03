@@ -101,6 +101,12 @@ export function PrivacyPage() {
         inactive_account_months: 0,
         inactive_warning_days: 30,
     }
+    // KI-Anbieter wie konfiguriert (api/legal.py ai_settings): EU-Endpunkt von
+    // OpenAI, Groq vorhanden und ob auch für Admins/Stellenanbieter.
+    const ai = legal?.ai ?? { openai_eu: false, groq: false, groq_for_personal_data: false }
+    const processingPlace = ai.openai_eu
+        ? `OpenAI verarbeitet die Texte in der EU${ai.groq ? ', Groq-Modelle in den USA' : ''}`
+        : 'Dabei werden Texte in die USA übermittelt'
     return (
         <div className="detail-page legal-page">
             <DetailHeader title="Datenschutzerklärung" meta={<span>Stand: {STAND}</span>} />
@@ -118,8 +124,9 @@ export function PrivacyPage() {
                     </li>
                     <li>
                         Für Matching, Lebenslauf-Funktionen und den KI-Assistenten nutzen wir
-                        KI-Dienste (OpenAI, auf Wunsch Groq). Dabei werden Texte in die USA
-                        übermittelt (Abschnitt 5).
+                        KI-Dienste (OpenAI{ai.groq ? ', auf Wunsch Groq' : ''}).{' '}
+                        {processingPlace} (Abschnitt 5); Name und Kontaktdaten aus
+                        Lebensläufen ersetzen wir vorher durch Platzhalter.
                     </li>
                     <li>
                         Keine Werbung, keine Tracking-Cookies, keine Inhalte von fremden
@@ -207,11 +214,18 @@ export function PrivacyPage() {
                         Lebensläufe und Anschreiben setzen wir sie erst danach auf unserem
                         Server wieder ein (Pseudonymisierung). Was du selbst in Fragen an den
                         Assistenten schreibst, geht unverändert an den Dienst.
+                        {ai.openai_eu &&
+                            ' Die Anfragen laufen über ein OpenAI-Projekt mit Datenresidenz in Europa: Verarbeitung in der EU, Anfragen und Antworten werden dort nicht gespeichert.'}
                     </li>
-                    <li>
-                        <strong>Groq</strong> (Groq, Inc., USA): nur Fragen an den
-                        Assistenten, wenn du dort ein Groq-Modell auswählst.
-                    </li>
+                    {ai.groq && (
+                        <li>
+                            <strong>Groq</strong> (Groq, Inc., USA): nur Fragen an den
+                            Assistenten, wenn du dort ein Groq-Modell auswählst
+                            {ai.groq_for_personal_data
+                                ? ', samt der Antworten der Stellen- und Personensuche.'
+                                : ' – nur für Besucher und Bewerber:innen; Gespräche mit der Personensuche für Stellenanbieter gehen nie an Groq.'}
+                        </li>
+                    )}
                     <li>
                         <strong>Langfuse</strong> (Langfuse GmbH, Server in der EU):
                         Protokolle der KI-Aufrufe zur Qualitätssicherung, mit unkenntlich
@@ -233,10 +247,13 @@ export function PrivacyPage() {
 
                 <h2>5. Übermittlung in Drittländer</h2>
                 <p>
-                    OpenAI und Groq verarbeiten Daten in den USA. Die Übermittlung stützt
-                    sich auf den Angemessenheitsbeschluss der EU-Kommission für das
-                    EU-U.S. Data Privacy Framework, soweit der Anbieter zertifiziert ist,
-                    sonst auf Standardvertragsklauseln (Art. 46 DSGVO).
+                    {ai.openai_eu
+                        ? `OpenAI verarbeitet unsere Anfragen in der EU; als US-Unternehmen kann OpenAI aber US-Behörden zum Zugriff verpflichtet sein.${ai.groq ? ' Groq verarbeitet Daten in den USA.' : ''}`
+                        : `OpenAI${ai.groq ? ' und Groq verarbeiten' : ' verarbeitet'} Daten in den USA.`}{' '}
+                    Die Übermittlung stützt sich auf den Angemessenheitsbeschluss der
+                    EU-Kommission für das EU-U.S. Data Privacy Framework, soweit der
+                    Anbieter zertifiziert ist, sonst auf Standardvertragsklauseln (Art. 46
+                    DSGVO).
                 </p>
 
                 <h2>6. KI und automatisierte Entscheidungen</h2>

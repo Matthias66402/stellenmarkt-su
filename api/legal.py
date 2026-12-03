@@ -40,4 +40,17 @@ def get_legal():
     """
     from services.retention import settings  # erst hier: zieht db/account_service nach
 
-    return jsonify({**legal_info(), "retention": settings()})
+    return jsonify({**legal_info(), "retention": settings(), "ai": ai_settings()})
+
+
+def ai_settings():
+    """KI-Anbieter, wie sie konfiguriert sind - die Datenschutzerklärung
+    beschreibt danach Verarbeitungsort und Groq-Nutzung (Phase 1, Schritt 5)."""
+    base_url = (os.environ.get("OPENAI_BASE_URL") or "").strip().lower()
+    return {
+        # Projekt mit Datenresidenz Europa über den EU-Endpunkt (services/ai_clients.py).
+        "openai_eu": base_url.startswith("https://eu.api.openai.com"),
+        "groq": bool((os.environ.get("GROQ_API_KEY") or "").strip()),
+        # Groq auch für Admins/Stellenanbieter (services/assistant_service.models_for_session).
+        "groq_for_personal_data": os.environ.get("GROQ_FOR_PERSONAL_DATA", "0") == "1",
+    }

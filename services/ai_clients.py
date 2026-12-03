@@ -11,7 +11,13 @@ import services.tracing  # noqa: F401
 # der Client wie das normale OpenAI-SDK (Tracing nur deaktiviert).
 from langfuse.openai import OpenAI
 
-openai_client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+# OPENAI_BASE_URL (optional): z.B. https://eu.api.openai.com/v1 für ein OpenAI-
+# Projekt mit Datenresidenz Europa (Verarbeitung in der EU, ohne Speicherung -
+# der API-Schlüssel muss aus diesem Projekt stammen). Leer = Standard-Endpunkt.
+# Gilt für alle OpenAI-Aufrufe, auch Embeddings und den Assistenten.
+OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL", "").strip() or None
+
+openai_client = OpenAI(api_key=os.environ["OPENAI_API_KEY"], base_url=OPENAI_BASE_URL)
 
 # Groq ist OpenAI-kompatibel und läuft deshalb über denselben Langfuse-Wrapper
 # statt über das groq-SDK, damit auch diese Aufrufe getraced werden. API-Fehler

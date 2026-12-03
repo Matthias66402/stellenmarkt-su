@@ -14,7 +14,7 @@ from openai import APIStatusError as OpenAIAPIStatusError
 import db
 from embeddings import embed_text, strip_html_to_text
 from services import assistant_memory
-from services.ai_clients import GROQ_API_KEY, openai_client, groq_client
+from services.ai_clients import GROQ_API_KEY, OPENAI_BASE_URL, openai_client, groq_client
 from services.ai_usage import log_message_usage
 from services.permissions import user_read_permission
 from services.pii_masking import mask_text
@@ -66,6 +66,21 @@ if groq_client is None:
     AVAILABLE_MODELS = {k: v for k, v in AVAILABLE_MODELS.items() if k not in _unavailable_models}
     AVAILABE_MODEL_NAMES = {k: v for k, v in AVAILABE_MODEL_NAMES.items() if k not in _unavailable_models}
     MODEL_CLIENTS = {k: v for k, v in MODEL_CLIENTS.items() if k not in _unavailable_models}
+
+
+def models_for_session():
+    """Modelle, die der eingeloggte Nutzer im Assistenten wählen darf.
+
+    Groq-Modelle nicht für Rollen mit Personensuche (Admin, Stellenanbieter,
+    siehe _tools_for_session): Deren Gespräche enthalten Namen von
+    Bewerber:innen aus search_resumes, und für Groq (USA) sind
+    Auftragsverarbeitung und Drittlandtransfer nicht geklärt (Phase 1,
+    Schritt 5). GROQ_FOR_PERSONAL_DATA=1 hebt das auf, sobald das geklärt
+    ist. Besucher und Bewerber:innen können Groq weiter wählen - dabei gehen
+    nur ihre eigenen Fragen und Stellendaten an Groq."""
+    if os.environ.get("GROQ_FOR_PERSONAL_DATA", "0") == "1" or not user_read_permission():
+        return AVAILABLE_MODELS
+    return {k: v for k, v in AVAILABLE_MODELS.items() if MODEL_CLIENTS.get(k) is not groq_client}
 
 
 # Niedrigerer Schwellwert als MIN_MATCH_SIMILARITY (0.73, fürs Resume<->Job-
@@ -409,7 +424,7 @@ def _chat_model(model_id, tools):
     model = ChatOpenAI(
         model=model_id,
         api_key=GROQ_API_KEY if via_groq else os.environ["OPENAI_API_KEY"],
-        base_url=_GROQ_BASE_URL if via_groq else None,
+        base_url=_GROQ_BASE_URL if via_groq else OPENAI_BASE_URL,
         use_responses_api=False,
         max_retries=1,
         **extra,
@@ -469,7 +484,7 @@ def ask_assistant(question, model_id, site_map, logger=None):
     resolved_model_id weicht von model_id ab, wenn dieses unbekannt/nicht
     verfügbar war."""
     update_observation(input={"question": question, "requested_model": model_id})
-    if model_id not in AVAILABLE_MODELS:
+    if model_id not in models_for_session():
         model_id = DEFAULT_MODEL
     wizard_name = AVAILABE_MODEL_NAMES.get(model_id, "KI-Modelle")
 
