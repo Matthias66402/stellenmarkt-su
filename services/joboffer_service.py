@@ -6,6 +6,7 @@ from flask import url_for
 
 import db
 from services.ai_usage import log_token_usage
+from services.injection_guard import DATA_RULE, strip_remote_content, wrap_document
 from services.match_profile_service import job_profile_input, profile_and_embed
 from services.pdf_service import write_html_as_pdf
 from services.text_utils import SIMPLE_HTML_RULE, clean_ai_response, compact_whitespace
@@ -42,14 +43,16 @@ def extract_joboffer_from_text(openai_client, model, document_text, filename=Non
                 "\"valid_until\": Bewerbungsfrist bzw. Ende der Ausschreibung als YYYY-MM-DD, sonst \"\" "
                 "(nicht das Ende einer Befristung des Arbeitsverhältnisses, nicht das Eintrittsdatum)\n"
                 f"\"content\": gekürzte Zusammenfassung als HTML mit Überschriften/Aufzählungen ({SIMPLE_HTML_RULE}).\n"
-                "Keine zusätzliche Ausgabe außerhalb dieses JSON."
+                "Keine zusätzliche Ausgabe außerhalb dieses JSON.\n"
+                f"{DATA_RULE}"
             )},
-            {"role": "user", "content": compact_whitespace(document_text)},
+            {"role": "user", "content": wrap_document(compact_whitespace(document_text), "stellenangebot")},
         ],
     )
     log_token_usage("joboffer_extract", model, response)
     raw = clean_ai_response(response.choices[0].message.content)
     data = json.loads(raw)
+    data["content"] = strip_remote_content(data.get("content") or "")
     for field in ("valid_from", "valid_until"):
         data[field] = _iso_date_or_empty(data.get(field))
     if data["valid_from"] and data["valid_until"] and data["valid_from"] > data["valid_until"]:

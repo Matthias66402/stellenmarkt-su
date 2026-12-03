@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import DOMPurify from 'dompurify'
+import safeHtml from './safeHtml'
 import { apiDelete, apiGet, apiGetBlob, apiPost } from '../api/client'
 import { formatDate } from './JobTable'
 import AiBadge, { AiDraftNotice } from './AiBadge'
@@ -242,7 +242,7 @@ function CoverLetterModal({ letter, filename, isNew, onDelete, onClose }) {
                     <div
                         className="tailor-preview cover-letter-preview"
                         dangerouslySetInnerHTML={{
-                            __html: DOMPurify.sanitize(letter.content),
+                            __html: safeHtml(letter.content),
                         }}
                     />
                 </div>

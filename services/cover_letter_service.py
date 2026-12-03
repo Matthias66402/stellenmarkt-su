@@ -4,6 +4,7 @@ from datetime import date
 import db
 from embeddings import strip_html_to_text
 from services.ai_usage import log_token_usage
+from services.injection_guard import DATA_RULE, strip_remote_content, wrap_document
 from services.pii_masking import PLACEHOLDER_RULE, Pseudonymizer
 from services.text_utils import LETTER_HTML_RULE, clean_ai_response, compact_whitespace
 from services.tracing import traced, update_observation
@@ -26,7 +27,8 @@ _COVER_LETTER_SYSTEM_PROMPT = (
     "'Sehr geehrte Damen und Herren' verwenden. Schreibe in der Sprache des Stellenangebots.\n"
     f"{PLACEHOLDER_RULE} Das gilt auch für Absender und Unterschrift.\n"
     f"Antworte ausschließlich mit dem fertigen Schreiben ({LETTER_HTML_RULE}), "
-    "ohne zusätzliche Erklärungen."
+    "ohne zusätzliche Erklärungen.\n"
+    f"{DATA_RULE}"
 )
 
 _PARAGRAPH_RE = re.compile(r"<p>(.*?)</p>", re.DOTALL)
@@ -82,13 +84,14 @@ def draft_cover_letter(openai_client, model, resume, job, customer):
             {"role": "system", "content": _COVER_LETTER_SYSTEM_PROMPT},
             {"role": "user", "content": (
                 f"DATUM: {today}\n\n"
-                f"STELLENANGEBOT:\n{job_text}\n\n"
-                f"LEBENSLAUF:\n{resume_text}"
+                f"STELLENANGEBOT:\n{wrap_document(job_text, 'stellenangebot')}\n\n"
+                f"LEBENSLAUF:\n{wrap_document(resume_text, 'lebenslauf')}"
             )},
         ],
     )
     log_token_usage("cover_letter", model, response)
-    letter_html = pseudonymizer.restore(clean_ai_response(response.choices[0].message.content))
+    # ohne Bilder/eingebettete Inhalte: kein Datenabfluss über URLs (injection_guard)
+    letter_html = pseudonymizer.restore(strip_remote_content(clean_ai_response(response.choices[0].message.content)))
     letter_html = _mark_letter_parts(letter_html, today)
     update_observation(output=letter_html)
     return letter_html

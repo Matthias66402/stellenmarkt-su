@@ -7,7 +7,7 @@ import {
     useSearchParams,
 } from 'react-router-dom'
 import { createPortal } from 'react-dom'
-import DOMPurify from 'dompurify'
+import safeHtml from '../components/safeHtml'
 import { API_BASE, apiDelete, apiGet, apiPost, apiPut } from '../api/client'
 import DetailHeader from '../components/DetailHeader'
 import AiBadge, { AiDraftNotice } from '../components/AiBadge'
@@ -211,7 +211,7 @@ export default function JobEditPage() {
                                         <div
                                             className="ql-editor job-content-view"
                                             dangerouslySetInnerHTML={{
-                                                __html: DOMPurify.sanitize(
+                                                __html: safeHtml(
                                                     job.content,
                                                 ),
                                             }}
@@ -522,7 +522,7 @@ function TailorDraftModal({
                             <div
                                 className="tailor-preview"
                                 dangerouslySetInnerHTML={{
-                                    __html: DOMPurify.sanitize(
+                                    __html: safeHtml(
                                         draft.draft_html,
                                     ),
                                 }}

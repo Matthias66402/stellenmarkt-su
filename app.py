@@ -11,7 +11,7 @@ import os
 
 import db
 from document_extraction import extract_document_text, ALLOWED_DOCUMENT_UPLOAD_EXTENSIONS
-from services import ai_log, resume_service, joboffer_service, retention
+from services import ai_log, injection_guard, resume_service, joboffer_service, retention
 from services.ai_clients import openai_client
 from services.pii_masking import install_log_masking
 from services.assistant_service import DEFAULT_MODEL
@@ -251,6 +251,8 @@ def extract_job_upload():
 
     if not document_text:
         return jsonify(error="In der Datei konnte kein Text gefunden werden."), 400
+    # Stelle hat noch keine id - Vermerk ohne Bezug, die gespeicherte Stelle wird erneut geprüft.
+    injection_guard.flag_document("job_document", document_text)
 
     try:
         data = joboffer_service.extract_joboffer_from_text(openai_client, DEFAULT_MODEL, document_text,

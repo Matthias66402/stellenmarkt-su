@@ -7,6 +7,7 @@ from flask import url_for
 import db
 from embeddings import strip_html_to_text
 from services.ai_usage import log_token_usage
+from services.injection_guard import DATA_RULE, strip_remote_content, wrap_document
 from services.match_profile_service import profile_and_embed
 from services.pii_masking import PLACEHOLDER_RULE, Pseudonymizer
 from services.pdf_service import write_html_as_pdf
@@ -30,7 +31,8 @@ _TAILOR_SYSTEM_PROMPT = (
     "der Sprache des Original-Lebenslaufs.\n"
     f"{PLACEHOLDER_RULE}\n"
     f"Antworte ausschließlich mit dem fertigen Lebenslauf ({DOCUMENT_HTML_RULE}), "
-    "ohne zusätzliche Erklärungen."
+    "ohne zusätzliche Erklärungen.\n"
+    f"{DATA_RULE}"
 )
 
 _CHECK_SYSTEM_PROMPT = (
@@ -41,7 +43,8 @@ _CHECK_SYSTEM_PROMPT = (
     'der Form {"unsupported": ["<kurze Beschreibung der unbelegten Angabe>", ...]} - '
     "eine leere Liste, wenn alles belegt ist. Schreibe in der Sprache des Lebenslaufs. "
     "Platzhalter in eckigen Klammern wie [NAME_1] stehen für persönliche Angaben und sind "
-    "keine Abweichung."
+    "keine Abweichung. "
+    f"{DATA_RULE}"
 )
 
 
@@ -63,8 +66,9 @@ def _check_unsupported_claims(openai_client, model, original, draft_html, logger
         messages=[
             {"role": "system", "content": _CHECK_SYSTEM_PROMPT},
             {"role": "user", "content": (
-                f"ORIGINAL-LEBENSLAUF:\n{original}\n\n"
-                f"ÜBERARBEITETER LEBENSLAUF:\n{compact_whitespace(strip_html_to_text(draft_html))}"
+                f"ORIGINAL-LEBENSLAUF:\n{wrap_document(original, 'lebenslauf')}\n\n"
+                f"ÜBERARBEITETER LEBENSLAUF:\n"
+                f"{wrap_document(compact_whitespace(strip_html_to_text(draft_html)), 'entwurf')}"
             )},
         ],
     )
@@ -101,11 +105,13 @@ def draft_tailored_resume(openai_client, model, resume, job, logger=None):
         name="resume_tailor",  # Name der Generation in Langfuse
         messages=[
             {"role": "system", "content": _TAILOR_SYSTEM_PROMPT},
-            {"role": "user", "content": f"STELLENANGEBOT:\n{_job_text(job)}\n\nORIGINAL-LEBENSLAUF:\n{original}"},
+            {"role": "user", "content": (f"STELLENANGEBOT:\n{wrap_document(_job_text(job), 'stellenangebot')}\n\n"
+                                         f"ORIGINAL-LEBENSLAUF:\n{wrap_document(original, 'lebenslauf')}")},
         ],
     )
     log_token_usage("resume_tailor", model, response)
-    draft_pseudonymized = clean_ai_response(response.choices[0].message.content)
+    # ohne Bilder/eingebettete Inhalte: kein Datenabfluss über URLs (injection_guard)
+    draft_pseudonymized = strip_remote_content(clean_ai_response(response.choices[0].message.content))
 
     unsupported = _check_unsupported_claims(openai_client, model, original, draft_pseudonymized, logger)
     draft_html = pseudonymizer.restore(draft_pseudonymized)

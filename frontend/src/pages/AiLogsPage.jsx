@@ -12,6 +12,7 @@ const FUNCTION_LABELS = {
     matching_jobs: 'Passende Stellen einer Person',
     match_score: 'Einzelwert Person/Stelle',
     match_explanation: 'KI-Begründung',
+    injection_suspected: 'Verdacht auf Prompt-Injection',
 }
 const ACTION_LABELS = {
     profile_view: 'Profil geöffnet',
@@ -48,6 +49,7 @@ function Results({ results }) {
                     {r.resume_id != null && ` (LL ${r.resume_id})`}
                     {r.score != null && ` ${(r.score * 100).toFixed(1)} %`}
                     {r.count != null && `: ${r.count}`}
+                    {r.patterns && `${r.kind}: ${r.patterns.join(', ')}`}
                     {i < results.length - 1 ? '; ' : ''}
                 </span>
             ))}

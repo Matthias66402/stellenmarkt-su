@@ -7,6 +7,7 @@ import db
 from document_extraction import extract_document_text
 from embeddings import strip_html_to_text
 from services.ai_usage import log_token_usage
+from services import injection_guard
 from services.match_profile_service import profile_and_embed
 from services.pdf_service import write_html_as_pdf
 from services.pii_masking import PLACEHOLDER_RULE, Pseudonymizer
@@ -102,5 +103,7 @@ def create_resume_from_upload(openai_client, user_id, uploaded_file, logger=None
     file_url = url_for('view_resume', filename=filename)
     match_fields = profile_and_embed(openai_client, "resume", strip_html_to_text(resume_text), logger)
     resume_id = db.create_resume(resume_text, file_url, user_id, **match_fields)
+    # Prompt-Injection-Verdacht vermerken (services/injection_guard.py), nicht blockieren.
+    injection_guard.flag_document("resume_upload", resume_text, resume_id=resume_id)
     update_observation(output={"resume_id": resume_id, "document_link": file_url})
     return resume_id

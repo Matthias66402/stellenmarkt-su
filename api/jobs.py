@@ -3,7 +3,7 @@ from groq import APIStatusError as GroqAPIStatusError
 from openai import APIStatusError as OpenAIAPIStatusError
 
 import db
-from services import ai_log, match_explanation_service
+from services import ai_log, injection_guard, match_explanation_service
 from services.ai_clients import openai_client
 from services.match_profile_service import PROFILE_VERSION, job_profile_input, profile_and_embed
 from services.operator_instructions import matching_allowed
@@ -253,9 +253,11 @@ def create_job():
         return jsonify(error="Bitte Position, Beschreibung und Kunde angeben."), 400
 
     match_fields = profile_and_embed(openai_client, "job", job_profile_input(position, content), current_app.logger)
-    db.create_job(position, content, valid_from, valid_until, int(customer_id),
-                  document_link=document_link, zip_code=zip_code, city=city,
-                  ai_generated=bool(data.get("ai_generated")), **match_fields)
+    job_id = db.create_job(position, content, valid_from, valid_until, int(customer_id),
+                           document_link=document_link, zip_code=zip_code, city=city,
+                           ai_generated=bool(data.get("ai_generated")), **match_fields)
+    # Prompt-Injection-Verdacht vermerken (Admin-Seite Protokolle), nicht blockieren.
+    injection_guard.flag_document("job", f"{position}\n{content}", job_id=job_id)
     return jsonify(success=True), 201
 
 
@@ -448,6 +450,7 @@ def update_job(job_id):
         match_fields = profile_and_embed(openai_client, "job", job_profile_input(position, content), current_app.logger)
     db.update_job(job_id, position, content, valid_from, valid_until, int(customer_id),
                   zip_code=zip_code, city=city, **match_fields)
+    injection_guard.flag_document("job", f"{position}\n{content}", job_id=job_id)
     return jsonify(success=True)
 
 

@@ -131,7 +131,8 @@ class MatchProfileTest(unittest.TestCase):
         client = FakeClient("Rolle: Buchhaltung")
         with mock.patch.object(match_profile, "embed_text", return_value=[0.1]):
             match_profile.profile_and_embed(client, "job", "Kontakt: lange@example.de")
-        self.assertEqual(client.messages[1], "Kontakt: lange@example.de")
+        # unverändert, nur als Datenblock abgegrenzt (services/injection_guard.py)
+        self.assertEqual(client.messages[1], '<dokument typ="job">\nKontakt: lange@example.de\n</dokument>')
 
 
 class CoverLetterTest(unittest.TestCase):

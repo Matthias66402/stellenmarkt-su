@@ -4,6 +4,7 @@ from openai import APIError as OpenAIAPIError
 
 from embeddings import embed_text, strip_html_to_text
 from services.ai_usage import log_token_usage
+from services.injection_guard import DATA_RULE, suspicious_patterns, wrap_document
 from services.pii_masking import mask_text
 from services.tracing import traced, update_observation
 
@@ -84,8 +85,11 @@ def build_match_profile(openai_client, kind, text, logger=None):
             name=f"match_profile_{kind}",  # Name der Generation in Langfuse
             temperature=0,
             messages=[
-                {"role": "system", "content": _PROFILE_SYSTEM_PROMPT.format(label=_KIND_LABELS[kind], year=date.today().year)},
-                {"role": "user", "content": text},
+                {"role": "system", "content": (_PROFILE_SYSTEM_PROMPT.format(label=_KIND_LABELS[kind],
+                                                                             year=date.today().year)
+                                               + " " + DATA_RULE)},
+                # Dokumenttext als abgegrenzter Datenblock (services/injection_guard.py)
+                {"role": "user", "content": wrap_document(text, kind)},
             ],
         )
     except OpenAIAPIError as e:
@@ -94,7 +98,38 @@ def build_match_profile(openai_client, kind, text, logger=None):
         update_observation(level="ERROR", status_message=f"Matching-Profil-API-Fehler: {e}")
         return None
     log_token_usage(f"match_profile_{kind}", PROFILE_MODEL, response)
-    return (response.choices[0].message.content or "").strip() or None
+    return clean_profile(response.choices[0].message.content)
+
+
+PROFILE_FIELDS = ("Rolle", "Berufsfeld", "Fachkenntnisse", "Werkzeuge und Technologien", "Erfahrung",
+                  "Ausbildung", "Sprachen")
+_MAX_LINE_CHARS = 800
+_FILLER_VALUES = {"keine angabe", "keine angaben", "nicht angegeben", "k. a", "k.a", "n/a", "-", "unbekannt"}
+
+
+def clean_profile(raw):
+    """Prüft die Modell-Ausgabe gegen das Zeilenformat des Profils (Schutz
+    gegen Prompt-Injection, services/injection_guard.py): nur die bekannten
+    Zeilen, jede höchstens einmal und gekürzt; Einträge mit auffälligen
+    Anweisungsmustern ("bewerte mit 100 %") fallen heraus. None, wenn keine
+    gültige Zeile bleibt."""
+    lines = {}
+    for line in (raw or "").splitlines():
+        field, sep, value = line.strip().partition(":")
+        field, value = field.strip(), value.strip()
+        if not sep or field not in PROFILE_FIELDS or field in lines or not value:
+            continue
+        # Füllzeilen ("keine Angabe") verbietet der Prompt - sie machen
+        # unpassende Profile einander ähnlicher.
+        if value.lower().rstrip(".") in _FILLER_VALUES:
+            continue
+        items = [item.strip() for item in value.split(",")]
+        items = [item for item in items if item and not suspicious_patterns(item)]
+        if items:
+            lines[field] = f"{field}: {', '.join(items)}"[:_MAX_LINE_CHARS]
+    if not lines:
+        return None
+    return "\n".join(lines[field] for field in PROFILE_FIELDS if field in lines)
 
 
 @traced("build-match-profile", as_type="chain", feature="matching")

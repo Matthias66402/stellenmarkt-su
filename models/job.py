@@ -192,13 +192,17 @@ def get_active_job(job_id):
 
 def create_job(position, content, valid_from, valid_until, customer_id, document_link=None, zip_code=None, city=None,
                match_profile=None, match_profile_version=None, embedding=None, ai_generated=False):
+    """Legt eine Stelle an und gibt ihre id zurück."""
     with get_session() as session:
-        session.add(Job(
+        job = Job(
             position=position, content=content, valid_from=valid_from, valid_until=valid_until,
             customer_id=customer_id, document_link=document_link, zip=zip_code, city=city,
             match_profile=match_profile, match_profile_version=match_profile_version, embedding=embedding,
             ai_generated=ai_generated,
-        ))
+        )
+        session.add(job)
+        session.flush()
+        return job.id
 
 
 def update_job(job_id, position, content, valid_from, valid_until, customer_id, zip_code=None, city=None,

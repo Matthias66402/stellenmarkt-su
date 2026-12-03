@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import Quill from 'quill'
-import DOMPurify from 'dompurify'
+import safeHtml from './safeHtml'
 import 'quill/dist/quill.snow.css'
 
 const TOOLBAR_OPTIONS = [
@@ -16,7 +16,7 @@ const TOOLBAR_OPTIONS = [
 // gesetztes <ul> samt Inhalt (z.B. 'Deine Aufgaben' aus KI-Extrakt/-Generierung).
 function setHtml(quill, html) {
     const delta = quill.clipboard.convert({
-        html: DOMPurify.sanitize(html || ''),
+        html: safeHtml(html || ''),
     })
     quill.setContents(delta, 'silent')
 }

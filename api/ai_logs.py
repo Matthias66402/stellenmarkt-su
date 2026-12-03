@@ -8,7 +8,7 @@ import db
 ai_logs_api = Blueprint("ai_logs_api", __name__, url_prefix="/api/ai-logs")
 
 FUNCTIONS = ("matching_resumes", "match_count", "search_resumes", "matching_jobs", "match_score",
-             "match_explanation")
+             "match_explanation", "injection_suspected")
 PER_PAGE = 50
 
 
@@ -33,7 +33,7 @@ def list_decisions():
     security:
       - sessionAuth: []
     parameters:
-      - {in: query, name: function, type: string, enum: [matching_resumes, match_count, search_resumes, matching_jobs, match_score, match_explanation]}
+      - {in: query, name: function, type: string, enum: [matching_resumes, match_count, search_resumes, matching_jobs, match_score, match_explanation, injection_suspected]}
       - {in: query, name: user_id, type: integer, description: "Person als Anfragende oder im Ergebnis"}
       - {in: query, name: page, type: integer}
     responses:
