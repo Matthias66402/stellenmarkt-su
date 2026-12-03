@@ -31,4 +31,4 @@ from models.review_request import (ReviewRequest, create_review_request, count_o
                                    list_review_requests, get_review_request, resolve_review_request, admin_emails)
 from models.ai_log import (AiDecisionLog, AccessLog, add_ai_decision, add_access, list_ai_decisions, list_access,
                            logs_about_user, purge_ai_logs, names_for)
-from models.retention import UserActivity, touch_user_activity, last_seen_by_user, purge_deleted, inactive_users, mark_inactivity_warned
+from models.retention import UserActivity, touch_user_activity, last_seen_by_user, purge_deleted, purge_deleted_jobs, job_document_links, inactive_users, mark_inactivity_warned

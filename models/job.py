@@ -25,6 +25,7 @@ class Job(Base):
     match_profile_version = Column(Integer)
     embedding = Column(Vector(1536))
     deleted = Column(Boolean, nullable=False, default=False, server_default="false")
+    deleted_at = Column(DateTime)
     # Von der KI erzeugt (Art. 50 KI-Verordnung), siehe db/db_init.py.
     ai_generated = Column(Boolean, nullable=False, default=False, server_default="false")
 
@@ -310,10 +311,11 @@ def job_similarity(job_id, embedding):
 
 
 def delete_job(job_id):
-    """"Löschen" deaktiviert die Stelle nur noch (deleted=true) statt die Zeile
-    zu entfernen - list_jobs/get_job/find_matching_jobs blenden sie dadurch
-    überall aus, ohne dass z.B. bestehende Referenzen brechen."""
+    """"Löschen" blendet die Stelle aus (deleted=true) - list_jobs/get_job/
+    find_matching_jobs zeigen sie dann nirgends mehr. Endgültig entfernt sie
+    der Löschlauf nach DELETED_RETENTION_DAYS (models/retention.purge_deleted_jobs)."""
     with get_session() as session:
         job = session.get(Job, job_id)
-        if job is not None:
+        if job is not None and not job.deleted:
             job.deleted = True
+            job.deleted_at = func.current_timestamp()

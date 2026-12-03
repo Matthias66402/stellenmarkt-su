@@ -3,7 +3,11 @@
 run_retention() erledigt:
 1. Ausgeblendete ("gelöschte") Lebensläufe und Anschreiben nach
    DELETED_RETENTION_DAYS (Standard 30) endgültig entfernen, samt
-   Lebenslauf-Datei und KI-Begründungen.
+   Lebenslauf-Datei und KI-Begründungen. Ebenso ausgeblendete Stellen (samt
+   hochgeladenem Dokument) und Stellenanbieter
+   (models/retention.purge_deleted_jobs); hochgeladene Stellen-Dokumente, die
+   nach ORPHAN_UPLOAD_HOURS zu keiner Stelle gehören (Upload ohne Speichern),
+   werden gelöscht.
 2. Inaktive Konten - nur wenn INACTIVE_ACCOUNT_MONTHS > 0 (Standard 0 = aus,
    für den Testbetrieb). Ablauf:
    - Nutzer ohne Aktivität seit INACTIVE_ACCOUNT_MONTHS bekommen eine
@@ -38,6 +42,7 @@ import db
 from models.base import get_session
 from services import mailer
 from services.account_service import _delete_resume_files, delete_account
+from services.joboffer_service import JOBOFFER_DIR
 
 _logger = logging.getLogger(__name__)
 _LOCK_ID = 74_210_001  # beliebige, feste Kennung für pg_try_advisory_lock
@@ -107,6 +112,37 @@ def _handle_inactive(cfg, dry_run):
     return result
 
 
+# Hochgeladene Stellen-Dokumente ohne Stelle: Der Upload speichert die Datei
+# vor dem Anlegen der Stelle (app.py, extract_job_upload) - wird die Stelle
+# nicht gespeichert, bliebe sie sonst für immer liegen.
+ORPHAN_UPLOAD_HOURS = 24
+
+
+def _delete_job_files(links, orphans_older_than=None):
+    """Löscht die Stellen-Dokumente zu links (nur Dateinamen direkt in
+    JOBOFFER_DIR) und, mit orphans_older_than (Sekunden), Dateien dort, die
+    älter sind und zu keiner Stelle gehören. Gibt die Zahl gelöschter Dateien
+    zurück."""
+    names = {os.path.basename(link or "") for link in links} - {""}
+    if orphans_older_than is not None and os.path.isdir(JOBOFFER_DIR):
+        used = {os.path.basename(link) for link in db.job_document_links()}
+        cutoff = time.time() - orphans_older_than
+        for name in os.listdir(JOBOFFER_DIR):
+            path = os.path.join(JOBOFFER_DIR, name)
+            if name not in used and os.path.isfile(path) and os.path.getmtime(path) < cutoff:
+                names.add(name)
+    deleted = 0
+    for name in names:
+        try:
+            os.remove(os.path.join(JOBOFFER_DIR, name))
+            deleted += 1
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            _logger.warning("Stellen-Dokument %s konnte nicht gelöscht werden: %s", name, e)
+    return deleted
+
+
 def run_retention(dry_run=False):
     """Ein Durchlauf; gibt eine Zusammenfassung zurück. dry_run zählt nur die
     inaktiven Konten (Lebensläufe/Anschreiben werden auch dann nicht gelöscht)."""
@@ -116,6 +152,10 @@ def run_retention(dry_run=False):
         resumes, letters, links = db.purge_deleted(timedelta(days=cfg["deleted_retention_days"]))
         summary.update(resumes_purged=resumes, cover_letters_purged=letters,
                        files_deleted=_delete_resume_files(links))
+        # Nach den Anschreiben: Stellen mit Anschreiben bleiben stehen.
+        jobs, customers, job_links = db.purge_deleted_jobs(timedelta(days=cfg["deleted_retention_days"]))
+        summary.update(jobs_purged=jobs, customers_purged=customers,
+                       job_files_deleted=_delete_job_files(job_links, ORPHAN_UPLOAD_HOURS * 3600))
         # Missbrauchsschutz-Protokolle (2 Tage) und Login-Fehlversuche (1 Tag):
         # Fristen aus der Datenschutzerklärung, unabhängig davon, ob der
         # Assistent bzw. die Anmeldung gerade genutzt wird.

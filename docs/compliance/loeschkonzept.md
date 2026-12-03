@@ -1,6 +1,6 @@
 # Löschkonzept (Art. 5 Abs. 1 e, Art. 17 DSGVO)
 
-Stand: 03.12.2026 · Phase 4, Schritt 2 des Sicherheitsplans · **Entwurf, rechtlich ungeprüft**
+Stand: 03.12.2026 · Phase 4, Schritt 2 und 3 des Sicherheitsplans · **Entwurf, rechtlich ungeprüft**
 
 Das Konzept regelt, wann welche personenbezogenen Daten gelöscht werden, wer
 oder was das auslöst und wo es im Code steht. Fristen, die die
@@ -33,8 +33,10 @@ Datenschutzerklärung (Abschnitt 3 und 7) nennt, müssen mit dieser Tabelle
 | 9 | KI-Protokoll (`ai_decision_log`), Zugriffsprotokoll (`access_log`) | 183 Tage (`AI_LOG_RETENTION_DAYS`, kleinere Werte werden auf 183 angehoben) | Löschlauf | **bleiben nach der Kontolöschung** bis zum Fristablauf. Rechtsgrundlage Art. 6 Abs. 1 c mit Art. 19, 26 Abs. 6 KI-Verordnung. Enthalten nur IDs und Werte. |
 | 10 | Langfuse-Traces | **offen**: Aufbewahrung im Langfuse-Projekt setzen (Vorschlag 30 Tage) | Langfuse | Mit dem Konto gelöscht (Klasse 1) |
 | 11 | Datensicherungen (DB-Dump, `data/`) | 14 Sicherungen (täglich, also etwa 14 Tage) | `backup_db.ps1` | Gelöschte Daten verschwinden aus den Sicherungen spätestens nach 14 Tagen. Wird eine Sicherung zurückgespielt, sind Löschungen danach zu wiederholen (Abschnitt „Wiederherstellung“). |
-| 12 | Server-Protokolle (Docker/Gunicorn/HAProxy) | **offen** (Lücke L1) | – | Personendaten werden vor dem Schreiben maskiert |
-| 13 | Stellen (`jobs`) und Stellenanbieter (`customers`) | **keine** (Lücke L2) | – | „Löschen“ blendet nur aus (`deleted`), Zeilen und Dateien bleiben |
+| 12 | Server-Protokolle (Docker/Gunicorn/HAProxy) | höchstens 5 × 10 MB je Dienst, älteste Datei wird überschrieben | Docker (`docker-compose.prod.yml`, `x-logging`) | Personendaten werden vor dem Schreiben maskiert. Wie viele Tage das sind, hängt vom Verkehr ab; nach dem Start im Betrieb messen und hier eintragen. |
+| 13 | Ausgeblendete Stellen (`jobs`) samt hochgeladenem Dokument | 30 Tage nach dem Löschen (`deleted_at`, `DELETED_RETENTION_DAYS`) | Löschlauf (`purge_deleted_jobs`) | KI-Begründungen werden mitgelöscht, zugeschnittene Lebensläufe und Prüfanträge verlieren nur den Bezug. **Ausnahme:** Solange ein Anschreiben auf die Stelle verweist, bleibt sie stehen. Das Anschreiben gehört der Bewerberin bzw. dem Bewerber und enthält die Stelle ohnehin. Die KI-Protokolle behalten die Nummer; „Wer hat dich gesehen?“ zeigt dann „eine Stelle“. |
+| 13a | Ausgeblendete Stellenanbieter (`customers`) | 30 Tage, sobald keine Stelle und kein Konto mehr auf sie verweist | Löschlauf | Konten von Stellenanbietern siehe L3 |
+| 13b | Hochgeladene Stellen-Dokumente ohne Stelle (Upload, danach nicht gespeichert) | 24 Stunden (`ORPHAN_UPLOAD_HOURS`) | Löschlauf | Der erste Lauf am 03.12.2026 entfernte 42 solcher Dateien aus der Testphase. |
 | 14 | E-Mails zu Betroffenenanfragen | **offen** | Betreiber | Vorschlag: 3 Jahre nach Abschluss (Nachweis, Verjährung) |
 | 15 | Bei KI-Anbietern | nach Vertrag des Anbieters | Anbieter | siehe `auftragsverarbeiter.md`. Ziel ist keine Speicherung (EU-Projekt bzw. Zero Data Retention). |
 
@@ -42,12 +44,12 @@ Datenschutzerklärung (Abschnitt 3 und 7) nennt, müssen mit dieser Tabelle
 
 | # | Lücke | Vorschlag |
 |---|---|---|
-| L1 | Docker-Logs wachsen ohne Rotation. Mit dem Standard-Logtreiber bleiben sie, bis der Container neu erstellt wird. | In `docker-compose.prod.yml` je Dienst `logging: {driver: json-file, options: {max-size: "10m", max-file: "5"}}` setzen und das Ergebnis hier eintragen (etwa 14 Tage bei normalem Verkehr). |
-| L2 | Gelöschte Stellen und Stellenanbieter bleiben unbegrenzt mit Text und hochgeladenem Dokument stehen. Sie können Namen von Ansprechpartner:innen enthalten. Ausgeblendet werden sie wegen der Verweise aus Protokollen und Anschreiben. | Löschlauf erweitern: ausgeblendete Stellen nach 30 Tagen bzw. abgelaufene Stellen nach 183 Tagen (nach den Protokollen) endgültig löschen, Dokument entfernen, Verweise auf `NULL`. Stellenanbieter ohne Stellen und Konten ebenso. |
+| L1 | ~~Docker-Logs wachsen ohne Rotation.~~ | **geschlossen** (Phase 4, Schritt 3): Rotation in `docker-compose.prod.yml`, Klasse 12 |
+| L2 | ~~Gelöschte Stellen und Stellenanbieter bleiben unbegrenzt stehen.~~ | **geschlossen** (Phase 4, Schritt 3): Klassen 13, 13a, 13b |
+| L2a | **Abgelaufene**, nicht gelöschte Stellen bleiben unbegrenzt sichtbar. Der Assistent nennt sie bewusst als abgelaufen. | Entscheidung offen: zum Beispiel 183 Tage nach `valid_until` ausblenden, dann greift Klasse 13. |
 | L3 | Konten von Stellenanbietern (`customer`) haben keine eigene Regel für das Ende der Geschäftsbeziehung. | Beim Deaktivieren eines Stellenanbieters die zugehörigen Konten löschen oder die Rolle auf `user` setzen. In die Nutzungsbedingungen aufnehmen. |
 
-L1 und L2 sind vor dem Betrieb zu schließen. Das ist eine Codeänderung, die
-ich als eigenen Schritt vorschlage.
+L3 und L2a sind Entscheidungen des Betreibers.
 
 ## Wiederherstellung aus einer Sicherung
 

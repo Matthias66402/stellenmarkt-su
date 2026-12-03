@@ -66,6 +66,59 @@ def purge_deleted(older_than):
         return resumes.rowcount, letters.rowcount, sorted(links)
 
 
+def purge_deleted_jobs(older_than):
+    """Entfernt ausgeblendete Stellen und Stellenanbieter, die vor mehr als
+    older_than gelöscht wurden, endgültig (Löschkonzept, Lücke L2).
+
+    - Stellen: KI-Begründungen werden mitgelöscht, zugeschnittene Lebensläufe
+      verlieren nur den Bezug (target_job_id), Prüfanträge ebenso (FK mit
+      ON DELETE SET NULL). Stellen mit einem Anschreiben bleiben stehen,
+      solange es das Anschreiben gibt - es gehört der Bewerberin bzw. dem
+      Bewerber und zeigt die Stelle an; der Text der Stelle steckt ohnehin
+      darin. Die KI-Protokolle behalten die job_id ("Wer hat dich gesehen?"
+      zeigt dann "eine Stelle").
+    - Stellenanbieter: erst, wenn keine Stelle und kein Konto mehr auf sie
+      verweist.
+
+    Gibt (Anzahl Stellen, Anzahl Stellenanbieter, document_links ohne
+    verbleibende Verwendung) zurück - die Dateien löscht der Aufrufer."""
+    from models.customer import Customer
+    from models.job import Job
+
+    cutoff = func.current_timestamp() - older_than
+    with get_session() as session:
+        expired = (select(Job.id)
+                   .where(Job.deleted.is_(True), Job.deleted_at < cutoff,
+                          ~select(CoverLetter.id).where(CoverLetter.job_id == Job.id).exists())
+                   .scalar_subquery())
+        job_ids = list(session.scalars(select(Job.id).where(Job.id.in_(expired))))
+        links = set()
+        if job_ids:
+            links = set(session.scalars(
+                select(Job.document_link).where(Job.id.in_(job_ids), Job.document_link.isnot(None))))
+            session.execute(delete(MatchExplanation).where(MatchExplanation.job_id.in_(job_ids)))
+            session.execute(update(Resume).where(Resume.target_job_id.in_(job_ids)).values(target_job_id=None))
+            session.execute(delete(Job).where(Job.id.in_(job_ids)))
+            session.flush()
+            if links:
+                links -= set(session.scalars(select(Job.document_link).where(Job.document_link.in_(links))))
+        customers = session.execute(
+            delete(Customer).where(
+                Customer.deleted.is_(True), Customer.deleted_at < cutoff,
+                ~select(Job.id).where(Job.customer_id == Customer.id).exists(),
+                ~select(User.id).where(User.customer_id == Customer.id).exists()))
+        return len(job_ids), customers.rowcount, sorted(links)
+
+
+def job_document_links():
+    """Alle document_links von Stellen (auch ausgeblendeter) - für das
+    Aufräumen verwaister Uploads."""
+    from models.job import Job
+
+    with get_session() as session:
+        return set(session.scalars(select(Job.document_link).where(Job.document_link.isnot(None))))
+
+
 def inactive_users(inactive_for, warned_before=None):
     """Nutzer (ohne Admins), deren letzte Aktivität länger als inactive_for
     zurückliegt - ohne Aktivitätseintrag (nie angemeldet) zählt das

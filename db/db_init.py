@@ -24,6 +24,9 @@ _CUSTOMER_COLUMNS = {
     # models/customer.py), statt die Zeile wirklich zu entfernen - u.a. damit
     # bestehende jobs.customer_id-Referenzen gültig bleiben.
     "deleted": "BOOLEAN NOT NULL DEFAULT FALSE",
+    # Zeitpunkt des "Löschens": Der Löschlauf entfernt ausgeblendete
+    # Stellenanbieter nach DELETED_RETENTION_DAYS endgültig (services/retention.py).
+    "deleted_at": "TIMESTAMP",
 }
 
 _JOB_COLUMNS = {
@@ -39,6 +42,8 @@ _JOB_COLUMNS = {
     # Text von der KI erzeugt (KI-Kennzeichnung nach Art. 50 KI-Verordnung):
     # Anzeige "Mit KI erstellt" und Vermerk in den PDF-Metadaten.
     "ai_generated": "BOOLEAN NOT NULL DEFAULT FALSE",
+    # Zeitpunkt des "Löschens", wie bei customers (Löschlauf, services/retention.py).
+    "deleted_at": "TIMESTAMP",
 }
 
 _USER_COLUMNS = {
@@ -245,6 +250,9 @@ def init_db():
             for column, definition in _CUSTOMER_COLUMNS.items():
                 if column not in existing_customer_columns:
                     cur.execute(f"ALTER TABLE customers ADD COLUMN {column} {definition}")
+            # Bestand (und vor deleted_at Ausgeblendetes): Löschdatum unbekannt - die
+            # Frist läuft ab jetzt. Bei jedem Start, nicht nur beim Anlegen der Spalte.
+            cur.execute("UPDATE customers SET deleted_at = CURRENT_TIMESTAMP WHERE deleted AND deleted_at IS NULL")
 
             # customer_id in users referenziert customers (Zuordnung für Rolle 'customer',
             # bei anderen Rollen NULL) - separat migriert statt über _USER_COLUMNS, da
@@ -276,6 +284,9 @@ def init_db():
             for column, definition in _JOB_COLUMNS.items():
                 if column not in existing_job_columns:
                     cur.execute(f"ALTER TABLE jobs ADD COLUMN {column} {definition}")
+            # Bestand (und vor deleted_at Ausgeblendetes): Löschdatum unbekannt - die
+            # Frist läuft ab jetzt. Bei jedem Start, nicht nur beim Anlegen der Spalte.
+            cur.execute("UPDATE jobs SET deleted_at = CURRENT_TIMESTAMP WHERE deleted AND deleted_at IS NULL")
             if "ai_generated" not in existing_job_columns:
                 # Bestand: Stellen mit Dokument stammen aus "Mit KI erstellen"
                 # oder aus dem Upload, dessen Beschreibung die KI zusammenfasst.

@@ -5,11 +5,21 @@
 # - Frontend als fertiger Build über nginx statt Vite-Entwicklungsserver
 # - Nach außen nur der TLS-Proxy (8444); Postgres, App und Frontend sind nur
 #   im Docker-Netz erreichbar (sonst umgehen Anfragen den TLS-Check)
+# - Logs rotieren: höchstens 5 x 10 MB je Dienst (Löschkonzept, Lücke L1;
+#   docs/compliance/loeschkonzept.md), sonst wachsen sie bis zum Neuerstellen
+#   des Containers.
 # Braucht Docker Compose >= 2.24.4 (!reset/!override).
+
+x-logging: &rotated-logs
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
 
 services:
   postgres:
     ports: !reset []
+    logging: *rotated-logs
 
   app:
     environment:
@@ -19,12 +29,14 @@ services:
     ports: !reset []
     volumes: !override
       - ./data:/app/data
+    logging: *rotated-logs
 
   # HSTS und Content-Security-Policy nur im Betrieb (proxy/haproxy.cfg).
   proxy:
     environment:
       HSTS_ENABLED: "1"
       CSP_ENABLED: "1"
+    logging: *rotated-logs
 
   # Einmalig: Frontend bauen (frontend/dist, nicht in Git), beendet sich danach.
   frontend-build:
@@ -54,3 +66,4 @@ services:
         condition: service_completed_successfully
       app:
         condition: service_started
+    logging: *rotated-logs

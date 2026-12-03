@@ -15,6 +15,7 @@ class Customer(Base):
     created_at = Column(DateTime, nullable=False, server_default=func.current_timestamp())
     updated_at = Column(DateTime, nullable=False, server_default=func.current_timestamp())
     deleted = Column(Boolean, nullable=False, default=False, server_default="false")
+    deleted_at = Column(DateTime)
 
 
 def _search_filter(search):
@@ -70,10 +71,12 @@ def update_customer(customer_id, company_name, street, street_number, zip_code, 
 
 
 def delete_customer(customer_id):
-    """"Löschen" deaktiviert den Stellenanbieter nur noch (deleted=true) statt
-    die Zeile zu entfernen - list_customers/get_customer blenden ihn dadurch
-    überall aus, ohne dass bestehende jobs.customer_id-Referenzen brechen."""
+    """"Löschen" blendet den Stellenanbieter aus (deleted=true) -
+    list_customers/get_customer zeigen ihn dann nirgends mehr. Endgültig
+    entfernt ihn der Löschlauf, sobald die Frist abgelaufen ist und keine
+    Stelle und kein Konto mehr auf ihn verweist (models/retention.purge_deleted_jobs)."""
     with get_session() as session:
         customer = session.get(Customer, customer_id)
-        if customer is not None:
+        if customer is not None and not customer.deleted:
             customer.deleted = True
+            customer.deleted_at = func.current_timestamp()

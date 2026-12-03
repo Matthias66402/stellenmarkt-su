@@ -18,6 +18,8 @@ from models import (
     touch_user_activity,
     last_seen_by_user,
     purge_deleted,
+    purge_deleted_jobs,
+    job_document_links,
     inactive_users,
     mark_inactivity_warned,
     list_customers,

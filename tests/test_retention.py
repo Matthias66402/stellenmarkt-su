@@ -4,6 +4,9 @@ in services/auth_service.py. Ohne DB und ohne SMTP (db.*/mailer werden ersetzt).
 Aufruf im Projektverzeichnis: python -m unittest discover tests
 """
 import os
+import shutil
+import tempfile
+import time
 import unittest
 from datetime import timedelta
 from unittest import mock
@@ -30,11 +33,13 @@ class RetentionTest(unittest.TestCase):
             mock.patch.object(retention, "delete_account"),
             mock.patch.object(retention.mailer, "send_mail"),
             mock.patch.object(retention.mailer, "configured", return_value=True),
+            mock.patch.object(retention.db, "purge_deleted_jobs", return_value=(3, 1, ["/joboffers/a.pdf"])),
+            mock.patch.object(retention, "_delete_job_files", return_value=2),
         ]
         (self.purge, self.files, self.inactive, self.mark, _now, self.guard_purge, self.login_purge,
          self.ai_log_purge,
          self.delete, self.send,
-         self.smtp_ok) = [p.start() for p in patches]
+         self.smtp_ok, self.job_purge, self.job_files) = [p.start() for p in patches]
         for p in patches:
             self.addCleanup(p.stop)
 
@@ -47,6 +52,7 @@ class RetentionTest(unittest.TestCase):
         self.purge.assert_called_once_with(timedelta(days=30))
         self.files.assert_called_once_with(["/tools/resume/x.pdf"])
         self.assertEqual(summary, {"resumes_purged": 2, "cover_letters_purged": 1, "files_deleted": 1,
+                                   "jobs_purged": 3, "customers_purged": 1, "job_files_deleted": 2,
                                    "guard_logs_purged": 5, "login_failures_purged": 3,
                                    "ai_logs_purged": 4, "access_logs_purged": 1,
                                    "warned": 0, "accounts_deleted": 0})
@@ -55,6 +61,10 @@ class RetentionTest(unittest.TestCase):
         self.login_purge.assert_called_once_with()
         # KI-Protokolle mindestens 6 Monate (Art. 19/26 KI-Verordnung)
         self.ai_log_purge.assert_called_once_with(timedelta(days=183))
+        # Löschkonzept L2: ausgeblendete Stellen/Stellenanbieter mit derselben Frist,
+        # verwaiste Uploads nach einem Tag.
+        self.job_purge.assert_called_once_with(timedelta(days=30))
+        self.job_files.assert_called_once_with(["/joboffers/a.pdf"], 24 * 3600)
 
     def test_inactive_accounts_off_by_default(self):
         with mock.patch.dict(os.environ, {}, clear=False):
@@ -99,11 +109,46 @@ class RetentionTest(unittest.TestCase):
         with self._env(INACTIVE_ACCOUNT_MONTHS=12):
             summary = retention.run_retention(dry_run=True)
         self.purge.assert_not_called()
+        self.job_purge.assert_not_called()
         self.guard_purge.assert_not_called()
         self.login_purge.assert_not_called()
         self.delete.assert_not_called()
         self.send.assert_not_called()
         self.assertEqual((summary["warned"], summary["accounts_deleted"]), (1, 1))
+
+
+class JobFilesTest(unittest.TestCase):
+    """Stellen-Dokumente: Dateien gelöschter Stellen und verwaiste Uploads."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        patch = mock.patch.object(retention, "JOBOFFER_DIR", self.dir)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def _file(self, name, age_hours):
+        path = os.path.join(self.dir, name)
+        open(path, "w").close()
+        old = time.time() - age_hours * 3600
+        os.utime(path, (old, old))
+
+    def test_deleted_job_files_and_old_orphans(self):
+        self._file("geloescht.pdf", 1)       # Stelle endgültig gelöscht
+        self._file("verwaist_alt.pdf", 30)   # Upload ohne Stelle, älter als 24 h
+        self._file("verwaist_neu.pdf", 2)    # Upload ohne Stelle, Formular evtl. noch offen
+        self._file("in_benutzung.pdf", 100)  # gehört zu einer Stelle
+        with mock.patch.object(retention.db, "job_document_links",
+                               return_value={"/joboffers/in_benutzung.pdf"}):
+            deleted = retention._delete_job_files(["/joboffers/geloescht.pdf", "/joboffers/../x"], 24 * 3600)
+        self.assertEqual(deleted, 2)
+        self.assertEqual(sorted(os.listdir(self.dir)), ["in_benutzung.pdf", "verwaist_neu.pdf"])
+
+    def test_without_orphan_cleanup(self):
+        self._file("verwaist_alt.pdf", 30)
+        with mock.patch.object(retention.db, "job_document_links") as links:
+            self.assertEqual(retention._delete_job_files([]), 0)
+        links.assert_not_called()
 
 
 class ActivityTest(unittest.TestCase):

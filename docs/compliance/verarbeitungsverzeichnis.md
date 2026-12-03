@@ -113,7 +113,7 @@ Stand: 03.12.2026 · Phase 4, Schritt 2 des Sicherheitsplans · **Entwurf, recht
 - **Drittland:** OpenAI: wie V2.
 - **Frist:**
   - solange Stelle bzw. Konto bestehen
-  - gelöschte Stellen und Stellenanbieter werden bisher nur ausgeblendet, ohne Frist (`loeschkonzept.md`, Lücke L2)
+  - gelöschte Stellen und Stellenanbieter: 30 Tage nach dem Löschen endgültig, Uploads ohne Stelle nach 24 Stunden (`loeschkonzept.md`, Klasse 13)
 - **Code:** `models/job.py`, `models/customer.py`, `services/joboffer_service.py`
 
 ## V5 KI-Werkzeuge für Bewerbungsunterlagen
@@ -252,7 +252,7 @@ Stand: 03.12.2026 · Phase 4, Schritt 2 des Sicherheitsplans · **Entwurf, recht
   Schreiben maskiert (`install_log_masking`).
 - **Empfänger:** Hosting.
 - **Drittland:** nein.
-- **Frist:** offen, Rotation der Docker-Logs festlegen (`loeschkonzept.md`).
+- **Frist:** Rotation höchstens 5 × 10 MB je Dienst (`loeschkonzept.md`, Klasse 12).
 - **Code:** `services/pii_masking.py`, `gunicorn.conf.py`
 
 ## V13 Datensicherung

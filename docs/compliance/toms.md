@@ -134,4 +134,3 @@ Schutzbedarf: **hoch**. Gründe:
 4. Zweiter Faktor für Admin-Konten.
 5. Änderungen durch Admins protokollieren.
 6. Überwachung einrichten, Verantwortliche für Protokolldurchsicht und Vorfälle benennen.
-7. Log-Rotation (`loeschkonzept.md`, L1).
