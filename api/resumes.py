@@ -10,6 +10,7 @@ from document_extraction import ALLOWED_DOCUMENT_UPLOAD_EXTENSIONS
 from services import ai_log, cover_letter_service, resume_service, resume_tailoring_service
 from services.ai_clients import openai_client
 from services.assistant_service import DEFAULT_MODEL
+from services.operator_instructions import matching_paused
 from services.pdf_service import html_to_pdf_bytes
 
 resumes_api = Blueprint("resumes_api", __name__, url_prefix="/api/resumes")
@@ -102,7 +103,9 @@ def get_resume(resume_id):
     if not resume or resume["user_id"] != user_id:
         return jsonify(error="Nicht gefunden."), 404
 
-    if resume.get("target_job_id"):
+    if matching_paused():  # Anbieter hat das Matching angehalten
+        matching_jobs = []
+    elif resume.get("target_job_id"):
         # Zugeschnittene Version: zählt nur für ihre Zielstelle, daher nur diese zeigen.
         matching_jobs = []
         target_job = db.get_job(resume["target_job_id"])

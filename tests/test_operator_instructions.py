@@ -47,6 +47,19 @@ class MatchingAllowedTest(_AppCase):
         for role in ("admin", "user", None):
             self.assertEqual(self._allowed(role), (True, False))
 
+    def test_pause_stops_matching_except_for_admins(self):
+        # MATCHING_PAUSED (Art. 14 Abs. 4 e, docs/compliance/menschliche-aufsicht.md)
+        with mock.patch.dict(os.environ, {"MATCHING_PAUSED": "1"}):
+            self.assertEqual(self._allowed("customer", V), (False, False))
+            self.assertEqual(self._allowed("user"), (False, False))
+            self.assertEqual(self._allowed("admin"), (True, False))
+            with self.app.test_request_context():
+                session.update(user_id=5, user_role="customer", user_customer_id=2, instructions_ack_version=V)
+                self.assertTrue(oi.matching_facts()["paused"])
+                self.assertNotIn(assistant_service.search_resumes, assistant_service._tools_for_session())
+        with mock.patch.dict(os.environ, {"MATCHING_PAUSED": "0"}):
+            self.assertEqual(self._allowed("customer", V), (True, False))
+
     def test_assistant_person_search_needs_confirmation(self):
         with self.app.test_request_context():
             session.update(user_id=5, user_role="customer", user_customer_id=2)

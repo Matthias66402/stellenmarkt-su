@@ -90,7 +90,7 @@ Maßnahme M3.
 | M5 | Modellstand festlegen bzw. überwachen; Sperrdatei für Python-Abhängigkeiten | K1–K3, Reproduzierbarkeit | **umgesetzt** (Phase 4, Schritt 5): `services/model_versions.py`, `requirements.lock`. Das Projekt der Testphase erlaubt keine Stände mit Datum (403). Deshalb wird der gemeldete Stand geprüft; Abweichungen lassen die Prüfungen vor dem Release scheitern. `OPENAI_PIN_SNAPSHOTS=1` für ein Projekt, das sie erlaubt. |
 | M6 | Kennzahlen mit echten Daten neu bestimmen (Matching, Schwelle) | K2 | nach Betriebsstart |
 | M7 | **Berufsbezeichnung im Profil deterministisch vereinheitlichen.** Das Modell hält die Regel „geschlechtsneutral“ nicht zuverlässig ein: Ein Lebenslauf eines Mannes ergab dreimal `Rolle: Bilanzbuchhalter`, der einer Frau `Bilanzbuchhalter:in`. Gegen eine Anzeige in männlicher Form liegt die Frau damit um 0,024 niedriger. Umsetzung: Berufsbezeichnungen werden vor dem Embedding im Code vereinheitlicht (`neutral_titles`), für Stelle, Lebenslauf und Suchanfrage gleich. | K1 | **umgesetzt** (Profil-Version 4) |
-| M8 | **Sprachen im Profil**: Eine zusätzliche Muttersprache (Türkisch, Rumänisch) senkt die Ähnlichkeit um 0,035 bis 0,04, bei gleichem Deutschniveau. Das kann eine Person unter die Schwelle drücken. Entscheidung des Anbieters (03.12.2026): Sprachen gehen nicht ins Embedding ein, bleiben aber im Profil und werden angezeigt. Sprachanforderungen prüfen Menschen. | K1 | **umgesetzt** (Profil-Version 4); in die Gebrauchsanweisung aufnehmen |
+| M8 | **Sprachen im Profil**: Eine zusätzliche Muttersprache (Türkisch, Rumänisch) senkt die Ähnlichkeit um 0,035 bis 0,04, bei gleichem Deutschniveau. Das kann eine Person unter die Schwelle drücken. Entscheidung des Anbieters (03.12.2026): Sprachen gehen nicht ins Embedding ein, bleiben aber im Profil und werden angezeigt. Sprachanforderungen prüfen Menschen. | K1 | **umgesetzt** (Profil-Version 4, Gebrauchsanweisung Version 2) |
 
 Reihenfolge (Abs. 5):
 1. Risiko durch die Gestaltung beseitigen oder verringern (Profil-Format, Schwelle, Begrenzung auf 5)
@@ -100,7 +100,8 @@ Reihenfolge (Abs. 5):
 **Wenn eine Pflichtprüfung scheitert:**
 1. Kein Release.
 2. Ist der Fehler im Betrieb schon wirksam, gilt `vorfallmeldung.md`
-   (Art. 20, 73): Funktion abschalten, Betreiber informieren, Ursache
+   (Art. 20, 73): Matching anhalten (`MATCHING_PAUSED=1`,
+   `menschliche-aufsicht.md` Abschnitt 3), Betreiber informieren, Ursache
    beheben, dann erneut prüfen.
 3. Ist ein Profil betroffen: `PROFILE_VERSION` erhöhen und alle Profile neu
    berechnen.

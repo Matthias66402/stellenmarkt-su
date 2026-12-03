@@ -293,7 +293,13 @@ export default function JobEditPage() {
                                 </div>
                             </div>
                             <MatchDisclaimer audience="employer" />
-                            {job.matching_resumes.length > 0 ? (
+                            {job.matching_paused ? (
+                                // MATCHING_PAUSED (Art. 14 Abs. 4 e, menschliche-aufsicht.md)
+                                <p className="side-empty">
+                                    Das Matching ist vorübergehend angehalten. Es
+                                    werden keine Vorschläge angezeigt.
+                                </p>
+                            ) : job.matching_resumes.length > 0 ? (
                                 <ul className="match-list">
                                     {job.matching_resumes.map((m) => (
                                         <li key={m.id}>

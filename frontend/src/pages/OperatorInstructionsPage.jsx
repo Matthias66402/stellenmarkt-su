@@ -31,6 +31,7 @@ export default function OperatorInstructionsPage() {
 
     const m = facts ?? {
         instructions_version: null,
+        paused: false,
         min_similarity: 0.75,
         candidates_per_job: 5,
         profile_version: '?',
@@ -64,6 +65,13 @@ export default function OperatorInstructionsPage() {
                     </span>
                 }
             />
+            {m.paused && (
+                <p className="match-disclaimer">
+                    <i className="fa-solid fa-circle-pause" /> Das Matching ist zurzeit
+                    angehalten (siehe Abschnitt 7). Es werden keine Vorschläge, Trefferzahlen
+                    oder Werte angezeigt.
+                </p>
+            )}
             {mustConfirm && (
                 <p className="match-disclaimer">
                     <i className="fa-solid fa-circle-info" /> Bitte lies diese Anleitung und
@@ -80,6 +88,8 @@ export default function OperatorInstructionsPage() {
                     nach der KI-Verordnung als Hochrisiko-KI (Anhang III Nr. 4: Auswahl von
                     Bewerber:innen). Du setzt es als Betreiber ein und bist für seinen Einsatz
                     in deinem Auswahlverfahren verantwortlich (Art. 26 KI-Verordnung).
+                    Anbieter des Systems ist der Betreiber dieser Plattform; Name und Kontakt
+                    stehen im <Link to="/impressum">Impressum</Link>.
                 </p>
                 <p>
                     Es ist eine <strong>Vorauswahl-Hilfe</strong>, keine Bewertung von
@@ -94,7 +104,9 @@ export default function OperatorInstructionsPage() {
                         {m.profile_model}, Profil-Version {m.profile_version}) ein einheitliches
                         Profil: Rolle, Berufsfeld, Fachkenntnisse, Werkzeuge, Erfahrung,
                         Ausbildung, Sprachen. Namen, Kontaktdaten, Orte, Alter, Arbeitgeber und
-                        Hobbys werden dabei weggelassen.
+                        Hobbys werden dabei weggelassen. Für den Vergleich bringen wir
+                        Berufsbezeichnungen in eine Form ohne Geschlecht („Bilanzbuchhalterin“
+                        und „Bilanzbuchhalter:in“ zählen gleich) und lassen die Sprachen weg.
                     </li>
                     <li>
                         Beide Profile werden in Zahlenvektoren umgerechnet ({m.embedding_model})
@@ -118,10 +130,14 @@ export default function OperatorInstructionsPage() {
                         nicht, wie gut jemand die Stelle ausfüllen würde.
                     </li>
                     <li>
-                        In unseren Testdaten lagen fachlich passende Paare bei 74–88 %,
-                        unpassende bei 46–76 % – die Bereiche überlappen, einzelne unpassende
-                        Vorschläge sind also möglich. Unterschiede von wenigen Prozentpunkten
-                        sind bedeutungslos; sortiere Personen nicht allein nach dem Wert.
+                        In unseren Testdaten (Stand 03.12.2026) lagen fachlich passende Paare
+                        bei 73–88 %, Paare aus verwandten Berufen bei 53–80 % und unpassende
+                        bei 43–75 %. Bei der Schwelle von {percent(m.min_similarity)} wurden
+                        51 von 52 passenden Paaren erkannt, 1 von 334 unpassenden lag darüber.
+                        Die Bereiche überlappen, einzelne unpassende Vorschläge und fehlende
+                        passende Personen sind also möglich. Unterschiede von wenigen
+                        Prozentpunkten sind bedeutungslos; sortiere Personen nicht allein nach
+                        dem Wert.
                     </li>
                     <li>
                         Wer nicht in der Liste steht, ist <strong>nicht abgelehnt</strong>. Die
@@ -154,8 +170,21 @@ export default function OperatorInstructionsPage() {
                         gar nicht berücksichtigt.
                     </li>
                     <li>
+                        <strong>Sprachkenntnisse zählen nicht für den Wert.</strong> Verlangt
+                        deine Stelle eine Sprache oder ein Sprachniveau, prüfe es selbst im
+                        Profil oder Lebenslauf.
+                    </li>
+                    <li>
                         Formale Voraussetzungen (z. B. Arbeitserlaubnis, Führerschein,
                         Verfügbarkeit, Gehalt, Ort) prüft das Matching nicht.
+                    </li>
+                    <li>
+                        Vor jeder Änderung prüfen wir mit Test-Lebensläufen, die sich nur in
+                        Name, Geschlecht, Alter, Herkunft, Religion, Familie, Behinderung,
+                        Foto oder Merkmalen wie Muttersprache, Teilzeit oder ausländischem
+                        Abschluss unterscheiden, dass sich der Wert um höchstens 2
+                        Prozentpunkte ändert. Die Testdaten sind klein und synthetisch,
+                        mittelbare Benachteiligung ist damit nicht ausgeschlossen.
                     </li>
                     <li>
                         Bewerber:innen können ihren Lebenslauf mit KI auf deine Stelle
@@ -192,7 +221,10 @@ export default function OperatorInstructionsPage() {
                     </li>
                     <li>
                         Melde uns auffällige oder offensichtlich falsche Vorschläge über die
-                        Kontaktadresse im <Link to="/impressum">Impressum</Link>.
+                        Kontaktadresse im <Link to="/impressum">Impressum</Link>. Deuten
+                        Vorschläge auf eine Benachteiligung von Personen hin, nutze das
+                        Matching bis zu unserer Antwort nicht weiter (Art. 26 Abs. 5
+                        KI-Verordnung).
                     </li>
                 </ul>
 
@@ -205,6 +237,31 @@ export default function OperatorInstructionsPage() {
                     Firmennamen. Sie können die Begründung lesen und eine menschliche Prüfung
                     anfordern. Mehr dazu in der <Link to="/datenschutz">Datenschutzerklärung</Link>.
                 </p>
+                <p>
+                    Die Protokolle bewahren wir auch für dich auf (Art. 26 Abs. 6
+                    KI-Verordnung). Brauchst du sie, etwa für eine Anfrage einer Behörde oder
+                    einer Bewerberin, schicken wir dir auf Anfrage einen Auszug zu deinen
+                    Stellen.
+                </p>
+
+                <h2>7. Anhalten, Wartung und Änderungen</h2>
+                <ul>
+                    <li>
+                        Du kannst jederzeit ohne das Matching arbeiten; deine Stellen bleiben
+                        für Bewerber:innen sichtbar.
+                    </li>
+                    <li>
+                        Bei einem Fehler oder Verdacht auf Benachteiligung halten wir das
+                        Matching für alle an. Dann siehst du keine Vorschläge, Trefferzahlen
+                        oder Werte, bis der Fehler behoben und erneut geprüft ist.
+                    </li>
+                    <li>
+                        Das System läuft auf unseren Servern; du brauchst keine eigene Technik.
+                        Wir überwachen den Stand des Sprachmodells. Ändern wir Profil, Schwelle
+                        oder Modell, prüfen wir Genauigkeit und Fairness neu. Ändert sich
+                        diese Anleitung dadurch, bitten wir dich, sie erneut zu bestätigen.
+                    </li>
+                </ul>
             </section>
 
             {mustConfirm && (

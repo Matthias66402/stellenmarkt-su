@@ -20,8 +20,8 @@ Datenschutzbeauftragte. Angaben, die nur der Betreiber kennt
 | [risikomanagement.md](risikomanagement.md) | KI-VO Art. 9 | Entwurf 03.12.2026 |
 | daten-governance.md | KI-VO Art. 10 | geplant |
 | [technische-dokumentation.md](technische-dokumentation.md) | KI-VO Art. 11, Anhang IV | Entwurf 03.12.2026 |
-| gebrauchsanweisung-betreiber.md | KI-VO Art. 13 | geplant (Seite `/ki-anleitung` besteht) |
-| menschliche-aufsicht.md | KI-VO Art. 14 | geplant |
+| [gebrauchsanweisung-betreiber.md](gebrauchsanweisung-betreiber.md) | KI-VO Art. 13 | Entwurf 03.12.2026 (Seite `/ki-anleitung`, Version 2) |
+| [menschliche-aufsicht.md](menschliche-aufsicht.md) | KI-VO Art. 14 | Entwurf 03.12.2026 |
 | qualitaetsmanagement.md | KI-VO Art. 17, 18 | geplant |
 | post-market-monitoring.md, vorfallmeldung.md | KI-VO Art. 72, 73 | geplant |
 | ki-kompetenz.md | KI-VO Art. 4 | geplant |

@@ -220,7 +220,7 @@ def _matching_job(job_id, user_id, resumes):
     permission = job_management_permission()
     if not (permission == "admin" or permission == job["customer_id"] or _is_self(user_id)):
         return None
-    if not matching_allowed():  # Gebrauchsanweisung noch nicht bestätigt
+    if not matching_allowed():  # angehalten oder Gebrauchsanweisung nicht bestätigt
         return None
 
     best_resume_id, best_similarity = None, None

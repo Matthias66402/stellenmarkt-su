@@ -16,7 +16,7 @@ Kopie je Release (`qualitaetsmanagement.md`, offen).
 
 | Punkt | Angabe |
 |---|---|
-| Name, Version | Stellenmarkt-KI-Matching. Profil-Prompt `PROFILE_VERSION` 4, Begründung `EXPLANATION_VERSION` 2, Gebrauchsanweisung `INSTRUCTIONS_VERSION` 1. Software-Stand: Git-Commit des Releases. |
+| Name, Version | Stellenmarkt-KI-Matching. Profil-Prompt `PROFILE_VERSION` 4, Begründung `EXPLANATION_VERSION` 2, Gebrauchsanweisung `INSTRUCTIONS_VERSION` 2. Software-Stand: Git-Commit des Releases. |
 | Anbieter | `LEGAL_OPERATOR` (im Betrieb einzutragen) |
 | Zweckbestimmung | Vorauswahlhilfe in der Personalgewinnung. Das System schlägt Stellenanbietern zu einer Stelle bis zu 5 Bewerber:innen vor, deren Lebenslauf fachlich ähnlich ist. Es zeigt Bewerber:innen Stellen, die fachlich zu ihrem Lebenslauf passen, und erklärt jede Einschätzung. |
 | Nicht bestimmungsgemäß | automatische Absagen oder Ranglisten aller Bewerbungen; Auswahl ohne menschliche Prüfung; Einschätzung persönlicher Eignung, Leistung oder Verhaltens; Filtern nach Merkmalen des AGG; Einsatz außerhalb der Plattform |
@@ -120,13 +120,14 @@ Aufruf hinzu. Die Ähnlichkeit rechnet die Datenbank.
 
 ### 2e. Menschliche Aufsicht (Art. 14)
 
-Die Einzelheiten beschreibt `menschliche-aufsicht.md` (offen). Eingebaut sind:
+Die Einzelheiten beschreibt `menschliche-aufsicht.md`. Eingebaut sind:
 - Hinweise an allen Listen
 - keine automatische Absage
 - Begründung zu jedem Wert
 - bestätigte Gebrauchsanweisung
 - Antrag auf menschliche Prüfung mit Bearbeitung durch die Administration (`/reviews`)
 - „Wer hat dich gesehen?“
+- Anhalten des Matchings mit `MATCHING_PAUSED=1` (Art. 14 Abs. 4 e)
 
 ### 2f. Vorab festgelegte Änderungen
 

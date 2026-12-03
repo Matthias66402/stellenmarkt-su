@@ -6,7 +6,7 @@ import db
 from services import ai_log, injection_guard, match_explanation_service
 from services.ai_clients import openai_client
 from services.match_profile_service import PROFILE_VERSION, job_profile_input, profile_and_embed
-from services.operator_instructions import matching_allowed
+from services.operator_instructions import instructions_required, matching_allowed, matching_paused
 from services.permissions import candidate_visible, job_management_permission, own_customer_for_session
 
 jobs_api = Blueprint("jobs_api", __name__, url_prefix="/api/jobs")
@@ -107,10 +107,10 @@ def list_jobs():
     customer_id = request.args.get("customer_id", type=int)
     search = (request.args.get("search") or "").strip()
     matching_user_id = None
-    if request.args.get("matching") == "1" and session.get("user_role") == "user":
+    if request.args.get("matching") == "1" and session.get("user_role") == "user" and not matching_paused():
         matching_user_id = session.get("user_id")
     with_candidates = (request.args.get("with_candidates") == "1"
-                       and session.get("user_role") in ("admin", "customer"))
+                       and session.get("user_role") in ("admin", "customer") and matching_allowed())
     origin_zip = max_distance_km = None
     if session.get("user_role") == "user" and session.get("user_id"):
         origin_zip = (db.get_user(session["user_id"]) or {}).get("zip")
@@ -122,7 +122,7 @@ def list_jobs():
     jobs_out = [_serialize_job(dict(job)) for job in jobs_list]
     # Rolle 'user': Stellen markieren, zu denen ein eigener Lebenslauf passt
     # (my_match = beste Ähnlichkeit, sonst None).
-    if session.get("user_role") == "user" and session.get("user_id"):
+    if session.get("user_role") == "user" and session.get("user_id") and not matching_paused():
         matches = db.user_match_similarities(session["user_id"], [job["id"] for job in jobs_out])
         for job in jobs_out:
             job["my_match"] = matches.get(job["id"])
@@ -293,7 +293,8 @@ def get_job(job_id):
     # berechnen/ausliefern (can_manage deckt beides ab), damit die Daten sonst
     # niemanden über die Netzwerk-Antwort erreichen.
     # Stellenanbieter erst nach Bestätigung der Gebrauchsanweisung (Art. 13/26 KI-Verordnung).
-    result["instructions_required"] = not matching_allowed()
+    result["instructions_required"] = instructions_required()
+    result["matching_paused"] = matching_paused()
     if can_manage and job.get("embedding") and matching_allowed():
         matches = db.find_matching_resumes(job["embedding"], top_k=5, job_id=job_id)
         result["matching_resumes"] = [_serialize_dates(dict(m)) for m in matches]
@@ -360,6 +361,8 @@ def match_explanation(job_id, resume_id):
     is_own_resume = session.get("user_id") is not None and resume["user_id"] == session.get("user_id")
     if not (permission == "admin" or permission == job["customer_id"] or is_own_resume):
         return jsonify(error="Nicht berechtigt."), 403
+    if matching_paused():
+        return jsonify(error="Das Matching ist vorübergehend angehalten.", matching_paused=True), 503
     if not is_own_resume and not matching_allowed():
         return jsonify(error="Bitte bestätige zuerst die Anleitung zum Matching.", instructions_required=True), 403
     # Stellenanbieter nur für Personen mit Einwilligung (wie die Trefferliste).
