@@ -81,6 +81,9 @@ def find_matching_resumes(embedding, top_k=5, min_similarity=MIN_MATCH_SIMILARIT
     with get_session() as session:
         best_per_user = (
             select(Resume.id, Resume.user_id, Resume.created_at, Resume.target_job_id, Resume.document_link,
+                   # Nur die Zeile "Rolle: ..." des Matching-Profils (Berufsbezeichnungen),
+                   # nicht das ganze Profil - das Ergebnis geht auch per /api/jobs ans Frontend.
+                   func.trim(func.substring(Resume.match_profile, r"Rolle:[ \t]*([^\n]*)")).label("role"),
                    (1 - distance).label("similarity"))
             .where(Resume.deleted.is_(False))
             # Nur Personen, die der Anzeige für Stellenanbieter zugestimmt haben.
@@ -94,7 +97,7 @@ def find_matching_resumes(embedding, top_k=5, min_similarity=MIN_MATCH_SIMILARIT
         )
         stmt = (
             select(best_per_user.c.id, best_per_user.c.user_id, best_per_user.c.created_at,
-                   best_per_user.c.target_job_id, best_per_user.c.document_link,
+                   best_per_user.c.target_job_id, best_per_user.c.document_link, best_per_user.c.role,
                    User.first_name, User.last_name, User.short_name, best_per_user.c.similarity)
             .join(User, User.id == best_per_user.c.user_id)
             .order_by(best_per_user.c.similarity.desc())

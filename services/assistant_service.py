@@ -255,14 +255,20 @@ def _relevant_resumes_context(embedding, query=None, logger=None):
     ])
     if not resumes:
         return None
-    # Positivliste: nur Name, Kurzname, Datum und Link zum Nutzerprofil - nie
-    # den ganzen Datensatz (Kontaktdaten, Lebenslauf-Inhalte), was das Modell
-    # nicht hat, kann es auch nicht ausgeben (tests/test_assistant_output.py).
+    # Positivliste: nur Name, Kurzname, Rolle (Berufsbezeichnungen aus dem
+    # Matching-Profil), Datum und Link zum Nutzerprofil - nie den ganzen
+    # Datensatz (Kontaktdaten, Lebenslauf-Inhalte), was das Modell nicht hat,
+    # kann es auch nicht ausgeben (tests/test_assistant_output.py). Die Rolle
+    # braucht das Modell, um Treffer auszusortieren: Die Ähnlichkeit trennt
+    # Berufe nicht (Frage "Tierarzt" erreichte einen Chemiker mit 0.50,
+    # "Bilanzbuchhalter" 0.53), mit nur dem Namen nannte es Chemiker,
+    # Juristen und Badewasser-Fachleute als "Bilanzbuchhalter".
     lines = []
     for resume in resumes:
         name = f"{resume['first_name'] or ''} {resume['last_name'] or ''}".strip() or resume["short_name"]
         created = resume["created_at"].date().isoformat() if resume.get("created_at") else "?"
-        lines.append(f"- {name} (Kurzname: {resume['short_name']}), Lebenslauf vom {created} "
+        role = compact_whitespace(resume.get("role") or "") or "nicht angegeben"
+        lines.append(f"- {name} (Kurzname: {resume['short_name']}), Rolle: {role}, Lebenslauf vom {created} "
                      f"[Link: {user_link(resume['user_id'])}]")
     return "\n".join(lines)
 
@@ -344,10 +350,17 @@ MAX_HISTORY_MESSAGES = 20
 
 def _system_prompt(site_map, can_search_people):
     people_rule = (
-        "Fragt jemand nach Personen mit bestimmten Fähigkeiten (z.B. 'wer kennt sich mit X aus'), nutze "
-        "search_resumes und nenne den/die Erstplatzierte(n) konkret mit Namen. Erfinde keine Zusatzdetails "
+        "Du sprichst mit einem Stellenanbieter bzw. Admin: Fragen wie 'Ich suche einen Bilanzbuchhalter', "
+        "'Ich suche eine Entwicklerin mit Python' oder 'wer kennt sich mit X aus' sind eine Suche nach "
+        "Personen - nutze dafür search_resumes, nicht search_jobs. Stellen suchst du nur, wenn ausdrücklich nach "
+        "Stellen, Stellenangeboten oder Jobs gefragt wird. "
+        "search_resumes liefert immer die ähnlichsten Personen, auch wenn keine passt: Prüfe anhand der Rolle "
+        "jedes Treffers, ob sie zur Frage passt (z.B. passt 'Chemiker' nicht zu 'Bilanzbuchhalter'), und nenne nur "
+        "passende Personen. Passt niemand, sag offen, dass du keine passende Person gefunden hast, und biete "
+        "stattdessen keine Stellen an - auch nicht als Rückfrage (Stellenanbieter suchen Personen, keine Stellen). "
+        "Nenne bei einer Personensuche den/die Erstplatzierte(n) konkret mit Namen. Erfinde keine Zusatzdetails "
         "(Firmen, Jahreszahlen, Technologien) - verweise dafür auf die Nutzerseite. "
-        "Aus der Personensuche kennst du nur Name, Kurzname und Datum des Lebenslaufs - keine Kontaktdaten, "
+        "Aus der Personensuche kennst du nur Name, Kurzname, Rolle und Datum des Lebenslaufs - keine Kontaktdaten, "
         "Adresse, Geburtsdatum oder Lebenslauf-Inhalte. Nenne eine Person nur mit ihrem Namen als Link zu ihrem "
         "Nutzerprofil aus dem Werkzeug-Ergebnis, z.B. [Max Muster](/users/5/edit), und verweise für alle Details "
         "dorthin. Biete nie an, Lebensläufe, Kontaktdaten oder andere persönliche Angaben zu zeigen, zu senden "

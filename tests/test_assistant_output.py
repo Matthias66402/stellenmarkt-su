@@ -20,7 +20,8 @@ SYNTHETIC_RESUMES = [
     {"id": 9001, "user_id": 501, "short_name": "testbuchhalter-a", "first_name": "Erika", "last_name": "Testfrau",
      "email": "erika.testfrau@example.invalid", "phone": "+49 30 0000001", "street": "Musterweg 1, 10115 Berlin",
      "birth_date": "1985-04-12", "content": "Bilanzbuchhalterin IHK, DATEV, Monats-/Jahresabschluss",
-     "document_link": "/uploads/erika.pdf", "created_at": datetime.datetime(2026, 11, 1), "similarity": 0.62},
+     "document_link": "/uploads/erika.pdf", "role": "Bilanzbuchhalterin,  Buchhalterin ",
+     "created_at": datetime.datetime(2026, 11, 1), "similarity": 0.62},
 ]
 
 
@@ -32,13 +33,21 @@ class ResumeToolResultTest(unittest.TestCase):
         with mock.patch.object(a.db, "find_matching_resumes", return_value=SYNTHETIC_RESUMES), \
                 mock.patch.object(a, "update_observation"):
             text = a._relevant_resumes_context([0.1], "Buchhalter")
-        self.assertEqual(text, "- Erika Testfrau (Kurzname: testbuchhalter-a), Lebenslauf vom 2026-11-01 "
-                               "[Link: /users/501/edit]")
+        self.assertEqual(text, "- Erika Testfrau (Kurzname: testbuchhalter-a), Rolle: Bilanzbuchhalterin, "
+                               "Buchhalterin, Lebenslauf vom 2026-11-01 [Link: /users/501/edit]")
         for field in ("email", "phone", "street", "birth_date", "content", "document_link"):
             self.assertNotIn(SYNTHETIC_RESUMES[0][field], text)
 
+    def test_missing_role(self):
+        resume = {**SYNTHETIC_RESUMES[0], "role": None}
+        with mock.patch.object(a.db, "find_matching_resumes", return_value=[resume]), \
+                mock.patch.object(a, "update_observation"):
+            text = a._relevant_resumes_context([0.1], "Buchhalter")
+        self.assertIn("Rolle: nicht angegeben,", text)
+
     def test_person_name_gets_profile_link(self):
-        tool_text = "- Erika Testfrau (Kurzname: testbuchhalter-a), Lebenslauf vom 2026-11-01 [Link: /users/501/edit]"
+        tool_text = ("- Erika Testfrau (Kurzname: testbuchhalter-a), Rolle: Bilanzbuchhalterin, "
+                     "Lebenslauf vom 2026-11-01 [Link: /users/501/edit]")
         self.assertEqual(a._link_job_mentions("Der beste Treffer ist Erika Testfrau.", [tool_text]),
                          "Der beste Treffer ist [Erika Testfrau](/users/501/edit).")
 
@@ -78,6 +87,25 @@ class RemoveDataOffersTest(unittest.TestCase):
         self.assertNotIn("Möchten Sie", answer)
         self.assertIn("keine E-Mail", answer)
         self.assertTrue(answer.endswith(a.PROFILE_HINT))
+
+
+class PeopleSearchPromptTest(unittest.TestCase):
+    """'Ich suche einen Bilanzbuchhalter' eines Stellenanbieters ist eine
+    Personensuche: Das Modell rief nur search_jobs auf und verlinkte die
+    Stelle 'Erfahrene Bilanzbuchhalterin' - das sah aus, als fände der
+    Agent eine Person trotz entzogener Sichtbarkeit (03.12.2026)."""
+
+    def test_employer_prompt_routes_job_titles_to_person_search(self):
+        prompt = a._system_prompt("/ Start", can_search_people=True)
+        self.assertIn("'Ich suche einen Bilanzbuchhalter'", prompt)
+        self.assertIn("nutze dafür search_resumes, nicht search_jobs", prompt)
+        self.assertIn("biete stattdessen keine Stellen an", prompt)
+        self.assertIn("Prüfe anhand der Rolle", prompt)
+
+    def test_prompt_without_people_search_keeps_refusal(self):
+        prompt = a._system_prompt("/ Start", can_search_people=False)
+        self.assertNotIn("search_resumes", prompt)
+        self.assertIn("lehne das ab", prompt)
 
 
 class MaskWithoutNamesTest(unittest.TestCase):
