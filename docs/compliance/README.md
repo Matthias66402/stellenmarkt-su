@@ -1,0 +1,28 @@
+# Compliance-Dokumente
+
+Entwürfe zu DSGVO und KI-Verordnung (Phase 4 des Sicherheitsplans).
+**Alle Dokumente sind rechtlich ungeprüft.** Vor dem Betrieb mit echten
+Bewerberdaten prüft sie eine Rechtsberatung bzw. die oder der
+Datenschutzbeauftragte. Angaben, die nur der Betreiber kennt
+(Verantwortlicher, Hosting, Verträge), stehen als Platzhalter `LEGAL_*` bzw.
+„offen“ darin.
+
+| Dokument | Grundlage | Stand |
+|---|---|---|
+| [ki-risikoeinstufung.md](ki-risikoeinstufung.md) | KI-VO Art. 5, 6, Anhang III; Rollen Anbieter/Betreiber | Entwurf 03.12.2026 |
+| [dsfa.md](dsfa.md) | DSGVO Art. 35 | Entwurf 03.12.2026, Version 1 |
+| [endgeraetezugriff-tdddg.md](endgeraetezugriff-tdddg.md) | § 25 TDDDG | 03.12.2026 |
+| verarbeitungsverzeichnis.md | DSGVO Art. 30 | geplant |
+| toms.md | DSGVO Art. 32 | geplant |
+| loeschkonzept.md | DSGVO Art. 5 Abs. 1 e, 17 | geplant |
+| auftragsverarbeiter.md | DSGVO Art. 28, 44 ff. | geplant |
+| datenschutzerklaerung.md, impressum.md | DSGVO Art. 13, DDG § 5 | geplant (Seiten bestehen schon) |
+| risikomanagement.md | KI-VO Art. 9 | geplant |
+| daten-governance.md | KI-VO Art. 10 | geplant |
+| technische-dokumentation.md | KI-VO Art. 11, Anhang IV | geplant |
+| gebrauchsanweisung-betreiber.md | KI-VO Art. 13 | geplant (Seite `/ki-anleitung` besteht) |
+| menschliche-aufsicht.md | KI-VO Art. 14 | geplant |
+| qualitaetsmanagement.md | KI-VO Art. 17, 18 | geplant |
+| post-market-monitoring.md, vorfallmeldung.md | KI-VO Art. 72, 73 | geplant |
+| ki-kompetenz.md | KI-VO Art. 4 | geplant |
+| konformitaet.md | KI-VO Art. 43, 47–49, Anhang VI | geplant |

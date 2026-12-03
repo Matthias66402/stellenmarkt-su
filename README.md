@@ -234,6 +234,8 @@ Rolle `user`, Stellen-Detailseite, Feld „Lebenslauf anpassen“:
 
 ## Sicherheit
 
+Compliance-Dokumente (DSGVO, KI-Verordnung) liegen in [`docs/compliance/`](docs/compliance/README.md): Übersicht mit Stand je Dokument, darunter KI-Risikoeinstufung (Matching = Hochrisiko-KI nach Anhang III Nr. 4, Pflichten ab 02.12.2027) und Datenschutz-Folgenabschätzung.
+
 ### Rollen und Rechte
 
 - **Serverseitig geprüft** (`services/permissions.py`), nicht nur in der Oberfläche: `customer` bearbeitet nur den eigenen Stellenanbieter und dessen Stellen, Nutzerprofile und Lebensläufe lesen nur `admin` und `customer`.
