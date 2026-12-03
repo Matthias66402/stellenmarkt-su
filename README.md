@@ -204,19 +204,21 @@ Rolle / Berufsfeld / Fachkenntnisse / Werkzeuge und Technologien / Erfahrung / A
 
 Namen, Kontaktdaten, Orte und Benefits fallen weg, sie würden das Embedding verwässern. Schlägt die Profil-Erzeugung fehl, holt `backfill_embeddings.py` es nach.
 
-- **Schwellwert:** Passende Paare liegen meist bei 0,75–0,88, unpassende bei 0,48–0,72, daher `MIN_MATCH_SIMILARITY` = **0,73** (`models/base.py`).
+- **Schwellwert:** `MIN_MATCH_SIMILARITY` = **0,73** (`models/base.py`). Profil-Version 3: passende Paare 0,74–0,88, unpassende 0,46–0,76.
 - **Harte Filter:** Für Personen zählen nur heute gültige Stellen, Stellenanbieter sehen Kandidat:innen eigener Stellen auch nach Ablauf. Entfernung (`user`): bis 10/25/50/100 km oder „umzugsbereit“, Luftlinie zwischen PLZ-Mittelpunkten (Tabelle `plz_geo`, Daten von [GeoNames](https://www.geonames.org/), CC BY 4.0).
 - **Funktionen** (`models/job.py`, `models/resume.py`): `find_matching_jobs()` / `find_matching_resumes()` (je Person die beste Version), `count_active_matches()`, `user_match_similarities()`, `job_match_counts()`, `job_similarity()`.
 - **„Warum passt das?“:** kurze KI-Begründung („Passt“/„Fehlt“) aus den beiden Profilen, zwischengespeichert in `match_explanations` (`GET /api/jobs/<job_id>/match-explanation/<resume_id>`).
 
-**Prompt-Version und Auswertung:** Jedes Profil speichert `PROFILE_VERSION` (aktuell 2). Nach einer Änderung am Profil-Prompt die Version erhöhen und ausführen:
+**Prompt-Version und Auswertung:** Jedes Profil speichert `PROFILE_VERSION` (aktuell 3). Nach einer Änderung am Profil-Prompt die Version erhöhen und ausführen:
 
 ```bash
 docker compose exec app python backfill_embeddings.py [--all]   # veraltete/fehlende neu berechnen
 docker compose exec app python eval_matching.py                 # Qualität und Schwellwert prüfen
 ```
 
-`eval_matching.py` nutzt die Einordnung der Testdaten aus `eval/matching_labels.json`. Stand 2026-11-30 bei 0,73: 51 von 52 passenden Paaren erkannt, kein unpassendes darüber.
+`eval_matching.py` nutzt die Einordnung der Testdaten aus `eval/matching_labels.json`. Stand 2026-12-03 (Version 3) bei 0,73: alle 52 passenden Paare erkannt, 3 von 334 unpassenden darüber (Version 2: 51/52, 0).
+
+**Fairness** (KI-Verordnung Art. 10/15, AGG): Der Profil-Prompt schließt geschützte Merkmale aus (Alter, Geschlecht, Herkunft, Religion, Familienstand/Kinder/Elternzeit, Behinderung, sexuelle Identität, Foto, auch über Ehrenämter), schreibt Berufsbezeichnungen geschlechtsneutral (`Bilanzbuchhalter:in`, `Pflegefachkraft`) und berechnet die Erfahrung nur aus dem Werdegang, nie aus dem Alter. `eval_matching.py --fairness` profiliert die synthetischen Lebensläufe aus `eval/fairness_cases.json` (je Fall Varianten, die sich nur in geschützten Merkmalen unterscheiden) und prüft, dass die Ähnlichkeit zur Stelle höchstens um 0,02 von der Basis abweicht und kein Merkmal im Profil landet (Exit-Code 1 sonst; kostet rund 25 KI-Aufrufe). Stand 2026-12-03: Version 2 bis 0,049 Abweichung (gegenderte Berufsbezeichnungen, Alter → „Senior“, Elternzeit), Version 3 höchstens 0,0065, bestanden.
 
 ## Lebenslauf auf eine Stelle zuschneiden
 

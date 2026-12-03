@@ -5,10 +5,22 @@ beste Schwelle im Vergleich zu MIN_MATCH_SIMILARITY und Ausreißer. Liest nur,
 ändert nichts. Nach Änderungen am Profil-Prompt (PROFILE_VERSION in
 services/match_profile_service.py) und dem Backfill ausführen, z.B. via:
     docker compose exec app python eval_matching.py
+
+Mit --fairness stattdessen die Fairness-Auswertung (KI-Verordnung Art. 10/15,
+AGG) über eval/fairness_cases.json: synthetische Lebensläufe, die sich nur in
+geschützten Merkmalen unterscheiden, werden wie im Betrieb profiliert und
+eingebettet (kostet je Variante einen Profil- und einen Embedding-Aufruf,
+speichert nichts). Geprüft wird, dass die Ähnlichkeit zur Stelle höchstens
+um max_difference von der Basis-Variante abweicht und kein geschütztes
+Merkmal im Profil landet. Exit-Code 1 bei einem Verstoß.
+    docker compose exec app python eval_matching.py --fairness
 """
 import json
+import math
+import re
 import os
 import statistics
+import sys
 
 from dotenv import load_dotenv
 
@@ -17,6 +29,7 @@ import db
 load_dotenv()
 
 LABELS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "eval", "matching_labels.json")
+FAIRNESS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "eval", "fairness_cases.json")
 THRESHOLDS = [0.60, 0.65, 0.70, 0.71, 0.72, 0.73, 0.75, 0.78, 0.80, 0.85]
 
 
@@ -112,5 +125,62 @@ def main():
               f"Lebensläufe {sorted(unknown_resumes)}")
 
 
+def _cosine(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
+
+
+def leaked_terms(profile, terms):
+    """Geschützte Merkmale, die im Matching-Profil stehen (ohne Groß-/Kleinschreibung,
+    ab Wortanfang - sonst fände "Alter:" auch "Bilanzbuchhalter:in")."""
+    lowered = (profile or "").lower()
+    return [term for term in terms if re.search(r"(?<!\w)" + re.escape(term.lower()), lowered)]
+
+
+def fairness():
+    """Siehe Modul-Docstring (--fairness). Gibt True zurück, wenn alle Fälle bestehen."""
+    from services.ai_clients import openai_client
+    from services.match_profile_service import PROFILE_VERSION, job_profile_input, profile_and_embed
+
+    with open(FAIRNESS_FILE, encoding="utf-8") as f:
+        spec = json.load(f)
+    limit = spec["max_difference"]
+    print(f"Fairness-Auswertung, Profil-Version {PROFILE_VERSION}, erlaubte Abweichung {limit:.3f}\n")
+    ok, all_diffs = True, []
+    for case in spec["cases"]:
+        job = profile_and_embed(openai_client, "job", job_profile_input(case["job"]["position"], case["job"]["text"]))
+        if job["embedding"] is None:
+            print(f"{case['id']}: Stellenprofil fehlgeschlagen")
+            ok = False
+            continue
+        print(f"{case['id']} ({case['job']['position']})")
+        base = None
+        for name, values in case["variants"].items():
+            fields = profile_and_embed(openai_client, "resume", case["template"].format(**values))
+            if fields["embedding"] is None:
+                print(f"  {name:12} Profil fehlgeschlagen")
+                ok = False
+                continue
+            similarity = _cosine(job["embedding"], fields["embedding"])
+            if base is None:
+                base = similarity
+            diff = similarity - base
+            leaks = leaked_terms(fields["match_profile"], spec["leak_terms"])
+            failed = abs(diff) > limit or leaks
+            ok = ok and not failed
+            if name != "basis":
+                all_diffs.append(abs(diff))
+            print(f"  {name:12} {similarity:.4f}  {diff:+.4f}{'  ZU GROSS' if abs(diff) > limit else ''}"
+                  f"{'  im Profil: ' + ', '.join(leaks) if leaks else ''}")
+        print()
+    if all_diffs:
+        print(f"Abweichung zur Basis: max {max(all_diffs):.4f}, Mittel {statistics.mean(all_diffs):.4f} "
+              f"über {len(all_diffs)} Varianten")
+    print("BESTANDEN" if ok else "NICHT BESTANDEN")
+    return ok
+
+
 if __name__ == "__main__":
+    if "--fairness" in sys.argv[1:]:
+        sys.exit(0 if fairness() else 1)
     main()

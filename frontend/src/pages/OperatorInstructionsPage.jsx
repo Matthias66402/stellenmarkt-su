@@ -118,9 +118,10 @@ export default function OperatorInstructionsPage() {
                         nicht, wie gut jemand die Stelle ausfüllen würde.
                     </li>
                     <li>
-                        In unseren Testdaten lagen fachlich passende Paare meist bei 75–88 %,
-                        unpassende bei 48–72 %. Unterschiede von wenigen Prozentpunkten sind
-                        bedeutungslos; sortiere Personen nicht allein nach dem Wert.
+                        In unseren Testdaten lagen fachlich passende Paare bei 74–88 %,
+                        unpassende bei 46–76 % – die Bereiche überlappen, einzelne unpassende
+                        Vorschläge sind also möglich. Unterschiede von wenigen Prozentpunkten
+                        sind bedeutungslos; sortiere Personen nicht allein nach dem Wert.
                     </li>
                     <li>
                         Wer nicht in der Liste steht, ist <strong>nicht abgelehnt</strong>. Die

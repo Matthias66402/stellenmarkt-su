@@ -1,3 +1,5 @@
+from datetime import date
+
 from openai import APIError as OpenAIAPIError
 
 from embeddings import embed_text, strip_html_to_text
@@ -15,7 +17,10 @@ PROFILE_MODEL = "gpt-4.1-mini"
 # berechnet dann alle Profile mit älterer Version neu (danach eval_matching.py
 # laufen lassen und MIN_MATCH_SIMILARITY prüfen).
 # 1 = erste Fassung mit 'keine Angabe'-Zeilen, 2 = leere Zeilen werden weggelassen.
-PROFILE_VERSION = 2
+# 3: Fairness (KI-Verordnung Art. 10/15, AGG; eval_matching.py --fairness):
+# geschlechtsneutrale Berufsbezeichnungen, Erfahrung nur aus dem Werdegang,
+# geschützte Merkmale ausdrücklich ausgeschlossen.
+PROFILE_VERSION = 3
 
 _KIND_LABELS = {"job": "Stellenangebot", "resume": "Lebenslauf"}
 
@@ -35,7 +40,22 @@ _PROFILE_SYSTEM_PROMPT = (
     "solche Füllzeilen würden unpassende Profile einander ähnlicher machen). Lass außerdem "
     "weg: Namen, Kontaktdaten, Adressen und Orte, "
     "Geburtsdaten, Hobbys, Arbeitgeber- und Firmennamen, Unternehmensbeschreibungen, "
-    "Benefits, Gehalt, Bewerbungsablauf und Gültigkeitsdaten. Schreibe auf Deutsch; "
+    "Benefits, Gehalt, Bewerbungsablauf und Gültigkeitsdaten.\n\n"
+    "Gleichbehandlung: Das Profil darf nichts enthalten oder widerspiegeln, was auf Alter, "
+    "Geschlecht, Herkunft, Nationalität, Hautfarbe, Religion oder Weltanschauung, "
+    "Familienstand, Kinder, Elternzeit oder Pflegezeiten, Behinderung oder Gesundheit, "
+    "sexuelle Identität, politische oder gewerkschaftliche Betätigung oder ein Foto "
+    "schließen lässt - auch nicht über Ehrenämter oder Mitgliedschaften mit solchem Bezug. "
+    "Lücken und Unterbrechungen im Werdegang erwähnst du nicht. "
+    "Berufsbezeichnungen schreibst du geschlechtsneutral und ohne Zusätze wie (m/w/d): "
+    "eine übliche neutrale Bezeichnung, wenn es sie gibt (z.B. Pflegefachkraft, "
+    "Fachkraft für ..., Wissenschaftliche Mitarbeit), sonst die Form mit ':in' "
+    "(z.B. Bilanzbuchhalter:in, Projektingenieur:in) - gleich, wie der Text sie schreibt. "
+    "Erfahrung: Bei einem Lebenslauf die Summe der Jahre in beruflichen Stationen laut "
+    "Werdegang (ohne Ausbildung und Studium; 'heute' = {year}) als 'N Jahre', dann die "
+    "Stufe; bei einer Stelle die geforderten Jahre und Stufe. Nie aus Alter oder "
+    "Geburtsjahr ableiten.\n\n"
+    "Schreibe auf Deutsch; "
     "Fachbegriffe und Tool-Namen in ihrer üblichen Schreibweise. Antworte ausschließlich "
     "mit den Zeilen des Profils."
 )
@@ -64,7 +84,7 @@ def build_match_profile(openai_client, kind, text, logger=None):
             name=f"match_profile_{kind}",  # Name der Generation in Langfuse
             temperature=0,
             messages=[
-                {"role": "system", "content": _PROFILE_SYSTEM_PROMPT.format(label=_KIND_LABELS[kind])},
+                {"role": "system", "content": _PROFILE_SYSTEM_PROMPT.format(label=_KIND_LABELS[kind], year=date.today().year)},
                 {"role": "user", "content": text},
             ],
         )

@@ -13,7 +13,10 @@ Base = declarative_base()
 # 2026-11-30, 462 Paare): fachlich passende Paare liegen meist bei 0.75-0.88
 # (Median 0.81), unpassende bei 0.48-0.72 (Median 0.61). 0.73 = knapp über dem
 # höchsten unpassenden Paar (Empfehlung von eval_matching.py; vorher 0.71, bis
-# neue Testdaten unpassende Treffer bei 0.71-0.724 zeigten). Das gemeinsame
+# neue Testdaten unpassende Treffer bei 0.71-0.724 zeigten). Profil-Version 3
+# (2026-12-03, Fairness): passend 0.744-0.878 (Median 0.80), unpassend
+# 0.461-0.760 (Median 0.60); bei 0.73 alle 52 passenden erkannt, 3 von 334
+# unpassenden darüber (Personal-Lebensläufe gegen IT-Stellen). Das gemeinsame
 # Profil-Format hebt alle Werte gegenüber Rohtext-Embeddings an - nach
 # Änderungen am Profil-Prompt daher mit eval_matching.py neu prüfen.
 MIN_MATCH_SIMILARITY = 0.73
