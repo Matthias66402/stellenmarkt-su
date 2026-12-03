@@ -71,7 +71,7 @@ def _refresh_login():
 _frontend_origin = os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173")
 CORS(app, resources={
     # Retry-After: Wartezeit bei Limit/Sperre des KI-Assistenten (api/assistant.py).
-    r"/api/*": {"origins": _frontend_origin, "supports_credentials": True, "expose_headers": ["Retry-After"]},
+    r"/api/*": {"origins": _frontend_origin, "supports_credentials": True, "expose_headers": ["Retry-After", "Content-Disposition"]},
     r"/jobs/extract-upload": {"origins": _frontend_origin, "supports_credentials": True},
     # Lebenslauf-Dateien: Download-Button im Lebenslauf-Fenster lädt per fetch
     # (frontend ResumeViewerWindow).

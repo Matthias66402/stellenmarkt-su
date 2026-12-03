@@ -2430,3 +2430,8 @@ html.react-app .delete-account .danger-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
+
+/* Datenexport im Profil (DataExport.jsx), gleicher Abstand wie "Konto löschen". */
+html.react-app .data-export .subtle-btn {
+    margin-top: 12px;
+}

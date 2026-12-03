@@ -12,13 +12,22 @@ delete_account() entfernt alles, was zu einem Nutzer gehört:
 
 Nicht gelöscht werden die verschlüsselten Backups; sie rotieren nach
 14 Tagen (backup_db.ps1).
+
+export_account() liefert dieselben Daten als ZIP (DSGVO Art. 15 Auskunft,
+Art. 20 Datenübertragbarkeit), siehe dort.
 """
+import io
+import json
 import logging
 import os
+import re
 import threading
+import zipfile
+from datetime import date, datetime
 
 import db
-from services.pii_masking import invalidate_known_names
+from services import login_guard
+from services.pii_masking import _build_names_re, invalidate_known_names
 from services.resume_service import RESUME_DIR
 
 _logger = logging.getLogger(__name__)
@@ -110,3 +119,166 @@ def delete_account(user_id, background=True):
         _delete_langfuse_traces(user_id)
     _logger.info("Konto %s gelöscht: %s", user_id, summary)
     return summary
+
+
+# --- Export (DSGVO Art. 15/20) ------------------------------------------------
+
+_PROFILE_LINK_RE = re.compile(r"/users/(\d+)/edit")
+# Felder, die nie in den Export gehören: der Passwort-Hash (Sicherheit) und die
+# Embeddings (1536 Zahlen je Version, aus dem Matching-Profil berechnet, das
+# selbst enthalten ist - im LIESMICH erklärt).
+_DROP_FIELDS = {"user": ("password_hash",), "resumes": ("embedding",)}
+
+
+def _json_default(value):
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    return str(value)
+
+
+def _third_party_masker(user):
+    """Ersetzt in Assistent-Antworten Namen und Profil-Links anderer Nutzer
+    (Personensuche der Stellenanbieter): Art. 15 Abs. 4 - die Auskunft darf
+    die Rechte anderer nicht beeinträchtigen, die inzwischen z.B. ihre
+    Einwilligung widerrufen haben können."""
+    own = ((user.get("first_name") or "").strip(), (user.get("last_name") or "").strip())
+    others = [row for row in db.list_user_names()
+              if ((row[0] or "").strip(), (row[1] or "").strip()) != own]
+    names_re = _build_names_re(others)
+
+    def mask(text):
+        if not text:
+            return text
+        if names_re is not None:
+            text = names_re.sub("<NAME>", text)
+        return _PROFILE_LINK_RE.sub(lambda m: m[0] if int(m[1]) == user["id"] else "/users/<ID>/edit", text)
+
+    return mask
+
+
+def _assistant_history(user):
+    """Gespeicherte Gespräche mit dem KI-Assistenten (alle Geräte): nur Fragen
+    und Antworten, ohne interne Werkzeug-Ergebnisse; Antworten mit
+    _third_party_masker. None, wenn der Verlauf nicht erreichbar ist."""
+    from langchain_core.messages import AIMessage, HumanMessage
+
+    from services.assistant_memory import get_checkpointer
+
+    checkpointer = get_checkpointer()
+    if not checkpointer:
+        return None
+    mask = _third_party_masker(user)
+    try:
+        with checkpointer.conn.connection() as conn:
+            rows = conn.execute("SELECT DISTINCT thread_id FROM checkpoints WHERE thread_id LIKE %s",
+                                (f"%:{int(user['id'])}",)).fetchall()
+        conversations = []
+        for thread in sorted(row["thread_id"] for row in rows):
+            saved = checkpointer.get_tuple({"configurable": {"thread_id": thread}})
+            if not saved:
+                continue
+            messages = []
+            for m in saved.checkpoint.get("channel_values", {}).get("messages", []):
+                if isinstance(m, HumanMessage):
+                    messages.append({"von": "du", "text": m.content})
+                elif isinstance(m, AIMessage) and not m.tool_calls and m.content:
+                    messages.append({"von": "assistent", "text": mask(m.content)})
+            conversations.append({"geraet": thread.rsplit(":", 1)[0], "stand": saved.checkpoint.get("ts"),
+                                  "nachrichten": messages})
+        return conversations
+    except Exception as e:  # noqa: BLE001
+        _logger.warning("Assistent-Verlauf von Nutzer %s konnte nicht gelesen werden: %s", user["id"], e)
+        return None
+
+
+def _readme(data, files):
+    from services.retention import settings
+
+    cfg = settings()
+    inactive = (f"nach {cfg['inactive_account_months']} Monaten ohne Anmeldung (mit Vorwarnung per E-Mail)"
+                if cfg["inactive_account_months"] else "derzeit nicht automatisch")
+    return f"""Datenauskunft Stellenmarkt (DSGVO Art. 15 und 20)
+Erstellt: {data['erstellt']}
+
+Inhalt
+- daten.json: alle zu deinem Konto gespeicherten Daten (maschinenlesbar):
+  konto, stellenanbieter, letzte_aktivitaet, lebenslaeufe (alle Versionen inkl.
+  Text und Matching-Profil, auch ausgeblendete), ki_begruendungen,
+  anschreiben, assistent_verlauf, assistent_anfragen (Missbrauchsschutz),
+  fehlgeschlagene_anmeldungen.
+- lebenslaeufe/: die Dateien deiner Lebensläufe ({len(files)} Datei(en)).
+
+Nicht enthalten
+- Passwort: gespeichert ist nur ein nicht umkehrbarer Hash.
+- Embeddings: je Lebenslauf-Version 1536 Zahlen, die aus dem Matching-Profil
+  berechnet werden (dieses ist enthalten); sie dienen nur dem Vergleich mit
+  Stellen.
+- Namen anderer Personen in Antworten des Assistenten sind durch <NAME>
+  ersetzt (Schutz der Rechte Dritter, Art. 15 Abs. 4).
+- Protokolle der KI-Aufrufe bei Langfuse (EU) liegen beim Dienstleister; sie
+  werden mit dem Konto gelöscht.
+
+Zwecke: Vermittlung zwischen Bewerber:innen und Stellenanbietern,
+Matching (Profiling), KI-Assistent, Missbrauchsschutz.
+Empfänger: OpenAI und ggf. Groq (KI-Verarbeitung, USA), Langfuse (EU,
+Protokollierung der KI-Aufrufe), Stellenanbieter nur mit deiner Einwilligung
+zur Sichtbarkeit.
+Speicherdauer: bis zur Löschung des Kontos; ausgeblendete Lebensläufe und
+Anschreiben {cfg['deleted_retention_days']} Tage; inaktive Konten {inactive};
+Sicherungskopien 14 Tage.
+Herkunft: von dir eingegeben oder hochgeladen bzw. von der KI daraus erzeugt.
+Automatisierte Entscheidungen im Sinne von Art. 22 DSGVO finden nicht statt.
+
+Einzelheiten und deine Rechte: Datenschutzerklärung unter /datenschutz.
+"""
+
+
+def export_account(user_id):
+    """Alle Daten des Nutzers als ZIP (bytes): daten.json, LIESMICH.txt und
+    die Lebenslauf-Dateien unter lebenslaeufe/. None, wenn es den Nutzer
+    nicht gibt."""
+    rows = db.export_user_rows(user_id)
+    if rows is None:
+        return None
+    user = rows["user"]
+    for key, fields in _DROP_FIELDS.items():
+        for row in rows[key] if isinstance(rows[key], list) else [rows[key]]:
+            for field in fields:
+                row.pop(field, None)
+
+    files = {}
+    for resume in rows["resumes"]:
+        name = os.path.basename(resume.get("document_link") or "")
+        path = os.path.join(RESUME_DIR, name)
+        if name and os.path.isfile(path):
+            files[name] = path
+            resume["datei_im_export"] = f"lebenslaeufe/{name}"
+    positions = rows.pop("job_positions")
+    for row in rows["match_explanations"] + rows["cover_letters"]:
+        row["stelle"] = positions.get(row["job_id"])
+    for resume in rows["resumes"]:
+        if resume.get("target_job_id"):
+            resume["zielstelle"] = positions.get(resume["target_job_id"])
+
+    failures = db.login_failure_times("account", login_guard.account_key(user["email"]), datetime(1970, 1, 1))
+    data = {
+        "erstellt": datetime.now().isoformat(timespec="seconds"),
+        "konto": user,
+        "stellenanbieter": rows["customer"],
+        "letzte_aktivitaet": rows["activity"],
+        "lebenslaeufe": rows["resumes"],
+        "ki_begruendungen": rows["match_explanations"],
+        "anschreiben": rows["cover_letters"],
+        "assistent_verlauf": _assistant_history(user),
+        "assistent_anfragen": rows["assistant_requests"],
+        "fehlgeschlagene_anmeldungen": failures,
+    }
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("daten.json", json.dumps(data, ensure_ascii=False, indent=2, default=_json_default))
+        archive.writestr("LIESMICH.txt", _readme(data, files))
+        for name, path in sorted(files.items()):
+            archive.write(path, f"lebenslaeufe/{name}")
+    _logger.info("Datenexport für Nutzer %s erstellt (%d Dateien).", user_id, len(files))
+    return buffer.getvalue()

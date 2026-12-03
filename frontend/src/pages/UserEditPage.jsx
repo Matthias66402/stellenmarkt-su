@@ -6,8 +6,16 @@ import {
     useParams,
     useSearchParams,
 } from 'react-router-dom'
-import { API_BASE, apiDelete, apiGet, apiPut } from '../api/client'
+import {
+    API_BASE,
+    apiDelete,
+    apiGet,
+    apiGetBlob,
+    apiPut,
+    saveBlob,
+} from '../api/client'
 import { useConfirm } from '../components/ConfirmProvider'
+import DataExport from '../components/DataExport'
 import DeleteAccount from '../components/DeleteAccount'
 import DetailHeader from '../components/DetailHeader'
 import { formatDate } from '../components/JobTable'
@@ -81,6 +89,17 @@ export default function UserEditPage() {
         }
     }
 
+    // Admin lädt die Daten eines Nutzers herunter (Auskunftsanfrage per E-Mail).
+    async function handleExportUser() {
+        try {
+            const blob = await apiGetBlob(`/api/users/${userId}/export`)
+            const today = new Date().toISOString().slice(0, 10)
+            saveBlob(blob, `stellenmarkt-daten-nutzer-${userId}-${today}.zip`)
+        } catch (err) {
+            setError(err.message)
+        }
+    }
+
     async function handleSave(values) {
         await apiPut(`/api/users/${userId}`, values)
         // Kurzname im Konto-Menü aktualisieren
@@ -131,6 +150,14 @@ export default function UserEditPage() {
                 actions={
                     needsList && (
                         <>
+                            <button
+                                type="button"
+                                className="subtle-btn"
+                                onClick={handleExportUser}
+                            >
+                                <i className="fa-solid fa-download" /> Daten
+                                exportieren
+                            </button>
                             {u.id !== user.id && (
                                 <button
                                     type="button"
@@ -197,6 +224,7 @@ export default function UserEditPage() {
                             consentAt={u.visible_consent_at}
                         />
                     )}
+                    {isProfile && <DataExport />}
                     {isProfile && <DeleteAccount refreshUser={refreshUser} />}
                     {!isProfile && isAdmin && u.role === 'user' && (
                         <section className="detail-card">

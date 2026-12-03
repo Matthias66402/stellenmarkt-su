@@ -54,3 +54,38 @@ export async function apiGetBlob(path) {
   }
   return response.blob()
 }
+
+// POST mit JSON-Body und Datei-Antwort (z.B. Datenexport mit Passwort): liefert
+// { blob, filename } - der Dateiname kommt aus Content-Disposition.
+export async function apiPostBlob(path, body) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    let data = null
+    try {
+      data = await response.json()
+    } catch {
+      data = null
+    }
+    throw new Error((data && data.error) || `Anfrage fehlgeschlagen (${response.status})`)
+  }
+  const disposition = response.headers.get('Content-Disposition') || ''
+  const match = disposition.match(/filename="?([^";]+)"?/)
+  return { blob: await response.blob(), filename: match ? match[1] : 'download' }
+}
+
+// Blob als Datei herunterladen (Browser-Dialog "Speichern").
+export function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

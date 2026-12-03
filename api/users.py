@@ -1,13 +1,15 @@
+import io
 import math
+from datetime import date
 
-from flask import Blueprint, jsonify, request, session
+from flask import Blueprint, jsonify, request, send_file, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import db
 from db import DEFAULT_ROLE, ROLES
 from services.permissions import candidate_visible, job_management_permission, user_read_permission
 from services import bot_signals, login_guard
-from services.account_service import delete_account
+from services.account_service import delete_account, export_account
 from services.auth_service import log_in_user, log_out_user
 from services.pii_masking import invalidate_known_names
 
@@ -373,6 +375,118 @@ def _last_admin(user):
     return user["role"] == "admin" and db.count_admins() <= 1
 
 
+def _confirm_own_password():
+    """Eingeloggten Nutzer laden und das Passwort aus dem Body prüfen (Löschen,
+    Export). Fehlversuche zählen für die Login-Bremse. Gibt (user, None) oder
+    (None, Fehlerantwort) zurück."""
+    user_id = session.get("user_id")
+    user = db.get_user(user_id) if user_id else None
+    if not user:
+        return None, (jsonify(error="Nicht angemeldet."), 401)
+
+    ip = bot_signals.client_ip(request.headers, request.remote_addr)
+    wait = login_guard.retry_after(user["email"], ip)
+    if wait:
+        response = jsonify(error=f"Zu viele Fehlversuche. Bitte in ca. {math.ceil(wait / 60)} Minute(n) "
+                                 "erneut versuchen.", retry_after=wait)
+        response.status_code = 429
+        response.headers["Retry-After"] = str(wait)
+        return None, response
+
+    data = request.get_json(silent=True) or {}
+    if not check_password_hash(user["password_hash"], data.get("password") or ""):
+        login_guard.record_failure(user["email"], ip)
+        return None, (jsonify(error="Das Passwort ist falsch."), 401)
+    return user, None
+
+
+def _export_response(user_id):
+    archive = export_account(user_id)
+    if archive is None:
+        return jsonify(error="Nicht gefunden."), 404
+    response = send_file(io.BytesIO(archive), mimetype="application/zip", as_attachment=True,
+                         download_name=f"stellenmarkt-daten-{date.today():%Y-%m-%d}.zip")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@users_api.route("/me/export", methods=["POST"])
+def export_my_data():
+    """Eigene Daten als ZIP herunterladen (DSGVO Art. 15 Auskunft, Art. 20
+    Datenübertragbarkeit) - mit Passwort bestätigt, weil das Archiv alle
+    Lebensläufe enthält. Inhalt: daten.json (Konto, Lebenslauf-Versionen mit
+    Text und Matching-Profil, KI-Begründungen, Anschreiben, Assistent-
+    Verlauf, Missbrauchsschutz-Protokolle, Einwilligung), LIESMICH.txt
+    (Zwecke, Empfänger, Fristen) und die Lebenslauf-Dateien.
+    POST statt GET, damit das Passwort nicht in der URL steht.
+    ---
+    tags:
+      - Users
+    security:
+      - sessionAuth: []
+    produces:
+      - application/zip
+    parameters:
+      - in: body
+        name: body
+        required: true
+        schema:
+          type: object
+          required: [password]
+          properties:
+            password: {type: string, format: password}
+    responses:
+      200:
+        description: ZIP-Archiv mit allen Daten.
+      401:
+        description: Nicht angemeldet oder Passwort falsch.
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+      429:
+        description: Zu viele Fehlversuche.
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+    """
+    user, error = _confirm_own_password()
+    if error:
+        return error
+    login_guard.record_success(user["email"])
+    return _export_response(user["id"])
+
+
+@users_api.route("/<int:user_id>/export", methods=["GET"])
+def export_user_data(user_id):
+    """Daten eines Nutzers als ZIP (nur Admins, z.B. für Auskunftsanfragen per
+    E-Mail). Inhalt wie POST /api/users/me/export.
+    ---
+    tags:
+      - Users
+    security:
+      - sessionAuth: []
+    produces:
+      - application/zip
+    parameters:
+      - name: user_id
+        in: path
+        type: integer
+        required: true
+    responses:
+      200:
+        description: ZIP-Archiv mit allen Daten.
+      403:
+        description: Nicht berechtigt.
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+      404:
+        description: Nicht gefunden.
+        schema:
+          $ref: '#/definitions/ErrorResponse'
+    """
+    if not _is_admin():
+        return jsonify(error="Nicht berechtigt."), 403
+    return _export_response(user_id)
+
+
 @users_api.route("/me", methods=["DELETE"])
 def delete_my_account():
     """Eigenes Konto endgültig löschen (DSGVO Art. 17) - mit Passwort bestätigt.
@@ -413,29 +527,14 @@ def delete_my_account():
         schema:
           $ref: '#/definitions/ErrorResponse'
     """
-    user_id = session.get("user_id")
-    user = db.get_user(user_id) if user_id else None
-    if not user:
-        return jsonify(error="Nicht angemeldet."), 401
-
-    ip = bot_signals.client_ip(request.headers, request.remote_addr)
-    wait = login_guard.retry_after(user["email"], ip)
-    if wait:
-        response = jsonify(error=f"Zu viele Fehlversuche. Bitte in ca. {math.ceil(wait / 60)} Minute(n) "
-                                 "erneut versuchen.", retry_after=wait)
-        response.status_code = 429
-        response.headers["Retry-After"] = str(wait)
-        return response
-
-    data = request.get_json(silent=True) or {}
-    if not check_password_hash(user["password_hash"], data.get("password") or ""):
-        login_guard.record_failure(user["email"], ip)
-        return jsonify(error="Das Passwort ist falsch."), 401
+    user, error = _confirm_own_password()
+    if error:
+        return error
     if _last_admin(user):
         return jsonify(error="Du bist der einzige Admin. Ernenne zuerst einen weiteren Admin."), 409
 
     login_guard.record_success(user["email"])
-    delete_account(user_id)
+    delete_account(user["id"])
     log_out_user()
     return jsonify(success=True)
 

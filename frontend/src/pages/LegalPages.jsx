@@ -8,7 +8,7 @@ import DetailHeader from '../components/DetailHeader'
 // fehlende Angaben erscheinen als deutlich markierter Platzhalter.
 // Inhalt vor dem Start rechtlich prüfen lassen - siehe README, Abschnitt Sicherheit.
 
-const STAND = '02.12.2026'
+const STAND = '03.12.2026'
 
 function useLegal() {
     const [legal, setLegal] = useState(null)
@@ -275,7 +275,11 @@ export function PrivacyPage() {
                     Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18),
                     Datenübertragbarkeit (Art. 20) und Widerspruch gegen Verarbeitungen
                     auf Grundlage berechtigter Interessen (Art. 21 DSGVO). Einwilligungen
-                    kannst du jederzeit widerrufen. Wende dich dafür an{' '}
+                    kannst du jederzeit widerrufen. Eine Kopie aller zu deinem Konto
+                    gespeicherten Daten (maschinenlesbar, mit deinen Lebenslauf-Dateien)
+                    lädst du in deinem Profil unter „Meine Daten herunterladen“ selbst
+                    herunter, dort kannst du dein Konto auch löschen. Für alles andere
+                    wende dich an{' '}
                     <Value legal={legal} field="email" envName="LEGAL_EMAIL" />. Du kannst
                     dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, etwa
                     der deines Wohnorts.
