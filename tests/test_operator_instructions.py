@@ -67,7 +67,7 @@ class MatchingAllowedTest(_AppCase):
     def test_facts(self):
         facts = oi.matching_facts()
         self.assertEqual(facts["instructions_version"], V)
-        self.assertEqual(facts["min_similarity"], 0.73)
+        self.assertEqual(facts["min_similarity"], 0.75)
 
 
 class AcknowledgeApiTest(_AppCase):

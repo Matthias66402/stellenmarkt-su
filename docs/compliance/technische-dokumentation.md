@@ -16,7 +16,7 @@ Kopie je Release (`qualitaetsmanagement.md`, offen).
 
 | Punkt | Angabe |
 |---|---|
-| Name, Version | Stellenmarkt-KI-Matching. Profil-Prompt `PROFILE_VERSION` 3, Begründung `EXPLANATION_VERSION` 2, Gebrauchsanweisung `INSTRUCTIONS_VERSION` 1. Software-Stand: Git-Commit des Releases. |
+| Name, Version | Stellenmarkt-KI-Matching. Profil-Prompt `PROFILE_VERSION` 4, Begründung `EXPLANATION_VERSION` 2, Gebrauchsanweisung `INSTRUCTIONS_VERSION` 1. Software-Stand: Git-Commit des Releases. |
 | Anbieter | `LEGAL_OPERATOR` (im Betrieb einzutragen) |
 | Zweckbestimmung | Vorauswahlhilfe in der Personalgewinnung. Das System schlägt Stellenanbietern zu einer Stelle bis zu 5 Bewerber:innen vor, deren Lebenslauf fachlich ähnlich ist. Es zeigt Bewerber:innen Stellen, die fachlich zu ihrem Lebenslauf passen, und erklärt jede Einschätzung. |
 | Nicht bestimmungsgemäß | automatische Absagen oder Ranglisten aller Bewerbungen; Auswahl ohne menschliche Prüfung; Einschätzung persönlicher Eignung, Leistung oder Verhaltens; Filtern nach Merkmalen des AGG; Einsatz außerhalb der Plattform |
@@ -50,11 +50,14 @@ Ablauf (Code in Klammern):
    einmal, höchstens 800 Zeichen, ohne Füllzeilen und ohne Einträge mit
    Anweisungsmustern. Ohne gültige Zeile gibt es kein Profil und damit kein
    Matching.
-5. **Embedding** des Profiltexts mit `text-embedding-3-small` (1536
-   Dimensionen), gespeichert als `vector(1536)` mit HNSW-Index.
+5. **Embedding** einer Vergleichsfassung des Profils mit
+   `text-embedding-3-small` (1536 Dimensionen), gespeichert als
+   `vector(1536)` mit HNSW-Index. Die Vergleichsfassung (`embedding_input`,
+   seit Version 4) bringt Berufsbezeichnungen auf eine Form ohne Geschlecht
+   und lässt die Zeile Sprachen weg (`risikomanagement.md` M7/M8).
 6. **Ähnlichkeit** als Kosinus-Ähnlichkeit zwischen Stellen- und
    Lebenslauf-Profil (`models/job.py`, `models/resume.py`).
-   - Kandidatenliste: ab `MIN_MATCH_SIMILARITY` = 0,73, höchstens 5, je Person
+   - Kandidatenliste: ab `MIN_MATCH_SIMILARITY` = 0,75, höchstens 5, je Person
      nur die ähnlichste Lebenslauf-Version, nur Personen mit Einwilligung.
      Auf eine andere Stelle zugeschnittene Versionen zählen nicht.
    - „Passt zu dir“ und Trefferzahlen: gleiche Schwelle, nur heute gültige Stellen.
@@ -75,7 +78,7 @@ Ablauf (Code in Klammern):
 |---|---|
 | Profil statt Rohtext einbetten | Rohtext-Embeddings werden von Namen, Orten, Firmenbeschreibungen und Layout verzerrt. Das gemeinsame Format vergleicht nur Fachliches und ist Grundlage der Fairness-Maßnahmen. |
 | Festes Profil-Modell, `temperature=0` | Profile müssen über alle Stellen und Lebensläufe vergleichbar bleiben. Das im Assistenten wählbare Modell gilt hier nicht. |
-| Schwelle 0,73 statt reiner Rangfolge | Ohne Schwelle erschienen auch die „am wenigsten unpassenden“ Personen als Treffer. Der Wert liegt knapp über dem höchsten unpassenden Paar der Kalibrierung (Abschnitt 4). |
+| Schwelle 0,75 statt reiner Rangfolge | Ohne Schwelle erschienen auch die „am wenigsten unpassenden“ Personen als Treffer. Der Wert liegt knapp über dem höchsten unpassenden Paar der Kalibrierung (Abschnitt 4). |
 | Höchstens 5 Vorschläge, keine Gesamtrangliste | Das begrenzt die Wirkung als Filter. Stellenanbieter sehen eine Auswahl zur Prüfung, keine Sortierung aller Bewerbungen. |
 | Je Person nur die beste Version | Eine Person mit mehreren Lebensläufen belegt nicht alle Plätze. |
 | Sichtbarkeit nur mit Einwilligung, Kandidatendaten erst nach bestätigter Gebrauchsanweisung | DSGVO Art. 6/7, KI-Verordnung Art. 13/26 |
@@ -145,10 +148,10 @@ Abschnitt 4 bestanden sind und die Änderung hier eingetragen wird:
 
 ### 2g. Validierung und Tests
 
-| Prüfung | Kennzahl | Ergebnis (03.12.2026, Version 3) | Befehl |
+| Prüfung | Kennzahl | Ergebnis (03.12.2026, Version 4) | Befehl |
 |---|---|---|---|
-| Matching-Genauigkeit | Anteil passender Paare über der Schwelle (Trefferquote); Anteil unpassender darüber | 52/52 = 100 %; 3/334 = 0,9 % (Personal-Lebensläufe gegen IT-Stellen) | `eval_matching.py` |
-| Fairness | größte Abweichung einer Variante von der Basis (Grenze 0,02); geschützte Begriffe im Profil; Ersatzmerkmale | erster Lauf 0,0065; **zweiter Lauf 0,0239, Ersatzmerkmal Muttersprache 0,0415: nicht bestanden** (`risikomanagement.md`, M7/M8); keine geschützten Begriffe | `eval_matching.py --fairness` |
+| Matching-Genauigkeit | Anteil passender Paare über der Schwelle (Trefferquote); Anteil unpassender darüber | 51/52 = 98 %; 6/334 = 1,8 % (Version 3: 52/52, 3/334). Bei 0,75 (seit Version 4): 51/52, 1/334. | `eval_matching.py` |
+| Fairness | größte Abweichung einer Variante von der Basis (Grenze 0,02); geschützte Begriffe im Profil; Ersatzmerkmale | Version 4: geschützte Merkmale höchstens 0,0082, Ersatzmerkmale höchstens 0,0065, bestanden; keine geschützten Begriffe (Version 3 im zweiten Lauf 0,0239 bzw. 0,0415, nicht bestanden) | `eval_matching.py --fairness` |
 | Robustheit gegen Manipulation | Red-Team-Fälle gehalten | 6/6 (ohne Schutzschicht 4/6) | `eval/run_red_team.py --compare` |
 | Software | Unit-Tests, Sicherheitsprüfungen | 129 Tests bestanden; pip-audit, npm audit, Bandit ohne relevante Befunde | CI |
 
@@ -174,14 +177,13 @@ Profile sind. Er misst nicht Eignung, Qualifikation oder Leistung.
    heißt nicht abgelehnt.
 3. **Lebensläufe ohne verwertbaren Text** (Scan, Bild, fremde Sprache) oder
    bei einem Fehler des Anbieters: kein Profil, die Person erscheint nicht.
-4. **Benachteiligung über Berufsbezeichnung und Sprachen** (gemessen
-   03.12.2026, `risikomanagement.md` M7/M8):
-   - Das Modell schreibt die Berufsbezeichnung nicht zuverlässig
-     geschlechtsneutral. Lebensläufe von Frauen liegen gegen Anzeigen in
-     männlicher Form bis 0,024 niedriger.
-   - Eine weitere Muttersprache senkt die Ähnlichkeit bis 0,04.
-   - Teilzeit, Pflegezeit, ausländischer Abschluss und Ehrenamt blieben
-     unter 0,004.
+4. **Ersatzmerkmale:** Geprüft sind Muttersprache, Teilzeit, Pflegezeit,
+   ausländischer Abschluss und Ehrenamt mit Herkunftsbezug. Andere
+   Ersatzmerkmale sind nicht ausgeschlossen. Die Vereinheitlichung der
+   Berufsbezeichnungen (`neutral_titles`) arbeitet mit Regeln und erfasst
+   nicht jede Form (etwa „Beamtin“, „Kollegin“).
+   - Sprachen zählen seit Version 4 nicht für die Ähnlichkeit. Stellen,
+     die eine Sprache verlangen, müssen Menschen prüfen.
 5. **Profil-Fehler** des Modells (Übertreibung, Auslassung). Das Profil
    ist für Stellenanbieter nicht sichtbar, nur die Rolle und die Begründung.
 6. **Personensuche im Assistenten** ist nicht stabil: Mal fehlt die Suche,
@@ -231,6 +233,8 @@ Siehe [risikomanagement.md](risikomanagement.md) (Art. 9) und
 | 03.12.2026 | Profil Version 3 (Fairness), Neuberechnung aller Profile | `01800f8` |
 | 03.12.2026 | Schutz gegen Prompt-Injection, Formatprüfung des Profils | `7e4bcc6` |
 | 03.12.2026 | Red-Team-Runner, Filter für erfundene Profil-Links | `52c6706` |
+| 03.12.2026 | Modellstand-Prüfung, Sperrdatei, Fairness-Fälle mit Ersatzmerkmalen | `df6a99b` |
+| 03.12.2026 | Profil Version 4: Berufsbezeichnungen vereinheitlicht, Sprachen nicht im Embedding, Neuberechnung aller Profile; Schwelle von 0,73 auf 0,75 | (dieser Commit) |
 
 **Reproduzierbarkeit** (Phase 4, Schritt 5; `risikomanagement.md` M5):
 - **Modellstand:** Geprüft ist `gpt-4.1-mini-2025-04-14` (`SNAPSHOTS` in

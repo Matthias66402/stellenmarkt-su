@@ -68,5 +68,44 @@ class FairnessEvalTest(unittest.TestCase):
                     self.assertNotEqual(text, case["template"].format(**basis), name)
 
 
+
+class EmbeddingInputTest(unittest.TestCase):
+    """PROFILE_VERSION 4 (Risikomanagement M7/M8): Berufsbezeichnungen ohne
+    Geschlechtsform, Sprachen nicht im Embedding."""
+
+    def test_gender_forms_give_same_text(self):
+        from services.match_profile_service import neutral_titles
+        groups = [
+            ["Bilanzbuchhalter", "Bilanzbuchhalterin", "Bilanzbuchhalter:in", "Bilanzbuchhalter*in",
+             "Bilanzbuchhalter_in", "Bilanzbuchhalter/in", "BilanzbuchhalterIn", "Bilanzbuchhalter (m/w/d)"],
+            ["Pflegefachkraft", "Pflegefachfrau", "Pflegefachmann"],
+            ["Projektingenieur", "Projektingenieurin", "Projektingenieur:in"],
+            ["Steuerfachangestellte", "Steuerfachangestellter", "Steuerfachangestellte:r", "Steuerfachangestellte/r"],
+            ["Jurist", "Juristin", "Jurist:innen"],
+            ["Psychologe", "Psychologin"],
+            ["Arzt", "Ärztin"],
+        ]
+        for group in groups:
+            self.assertEqual({neutral_titles(t) for t in group}, {group[0]}, group)
+
+    def test_other_words_unchanged(self):
+        from services.match_profile_service import neutral_titles
+        text = "Medizin, Termin, Login, Disziplin, Admin, Kotlin, Berlin, Protein, LinkedIn, Plugin, Marketing"
+        self.assertEqual(neutral_titles(text), text)
+
+    def test_languages_not_embedded(self):
+        from services.match_profile_service import embedding_input
+        profile = "Rolle: Bilanzbuchhalter:in\nSprachen: Deutsch, Türkisch (Muttersprache)\nErfahrung: 15 Jahre"
+        self.assertEqual(embedding_input(profile), "Rolle: Bilanzbuchhalter\nErfahrung: 15 Jahre")
+
+    def test_profile_embeds_embedding_input(self):
+        from unittest import mock
+        from services import match_profile_service as mps
+        with mock.patch.object(mps, "build_match_profile", return_value="Rolle: Juristin\nSprachen: Deutsch"),                 mock.patch.object(mps, "embed_text", return_value=[0.1]) as embed:
+            fields = mps.profile_and_embed(None, "resume", "text")
+        self.assertEqual(embed.call_args.args[1], "Rolle: Jurist")
+        self.assertEqual(fields["match_profile"], "Rolle: Juristin\nSprachen: Deutsch")  # gespeichert wie geliefert
+
+
 if __name__ == "__main__":
     unittest.main()

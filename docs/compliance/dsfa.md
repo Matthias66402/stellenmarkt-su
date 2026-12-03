@@ -72,7 +72,7 @@ flowchart LR
   E --> F[OpenAI Embedding]
   F --> G[(Postgres/pgvector)]
   H[Stellenangebot] --> D
-  G --> I{Ähnlichkeit ≥ 0,73}
+  G --> I{Ähnlichkeit ≥ 0,75}
   I -->|höchstens 5| J[Kandidatenliste<br>nur sichtbare Personen,<br>nur nach bestätigter Anleitung]
   I --> K[„Passt zu dir“<br>für die Person selbst]
   J --> L[Mensch beim Stellenanbieter<br>entscheidet]
@@ -124,7 +124,7 @@ Löschkonzept folgt in `loeschkonzept.md`. Die wichtigsten Fristen:
   fachliche Passung. Die Alternative wären manuelle Suchfilter, die Menschen
   ohne genau passende Stichworte übersehen.
 - **Begrenzung der Wirkung:**
-  - Höchstens 5 Vorschläge je Stelle, erst ab 73 % Ähnlichkeit.
+  - Höchstens 5 Vorschläge je Stelle, erst ab 75 % Ähnlichkeit.
   - Keine automatische Absage, keine Rangliste aller Bewerber:innen.
   - Die Entscheidung trifft ein Mensch. Damit liegt keine Entscheidung nach
     Art. 22 DSGVO vor.
@@ -152,7 +152,7 @@ Bewertet nach dem Standard-Datenschutzmodell (DSK, Kurzpapier 18):
 
 | # | Risiko | betroffen | vorher | Maßnahmen | danach |
 |---|---|---|---|---|---|
-| R1 | **Diskriminierung durch das Matching**: Alter, Geschlecht, Herkunft, Familie oder Behinderung beeinflussen die Ähnlichkeit, Menschen werden seltener vorgeschlagen (AGG) | Gleichbehandlung, Berufsfreiheit | hoch: substanziell × substanziell | Profil-Prompt Version 3 schließt geschützte Merkmale aus, geschlechtsneutrale Titel, Erfahrung nur aus dem Werdegang. Fairness-Auswertung `eval_matching.py --fairness`: Version 2 wich bis 0,049 ab, Version 3 im ersten Lauf höchstens 0,0065 (Grenze 0,02). Im zweiten Lauf mit Ersatzmerkmalen nicht bestanden: Berufsbezeichnung nicht zuverlässig neutral (0,024), weitere Muttersprache bis 0,04 (`risikomanagement.md`, M7/M8). | **hohes Risiko**, bis M7 und M8 umgesetzt sind |
+| R1 | **Diskriminierung durch das Matching**: Alter, Geschlecht, Herkunft, Familie oder Behinderung beeinflussen die Ähnlichkeit, Menschen werden seltener vorgeschlagen (AGG) | Gleichbehandlung, Berufsfreiheit | hoch: substanziell × substanziell | Profil-Prompt Version 3 schließt geschützte Merkmale aus, geschlechtsneutrale Titel, Erfahrung nur aus dem Werdegang. Fairness-Auswertung `eval_matching.py --fairness`: Version 2 wich bis 0,049 ab, Version 3 im ersten Lauf höchstens 0,0065 (Grenze 0,02). Im zweiten Lauf mit Ersatzmerkmalen nicht bestanden: Berufsbezeichnung nicht zuverlässig neutral (0,024), weitere Muttersprache bis 0,04. Version 4 vereinheitlicht Berufsbezeichnungen und lässt Sprachen aus dem Embedding (`risikomanagement.md`, M7/M8): höchstens 0,0082, Ersatzmerkmale 0,0065. | Risiko: überschaubar × substanziell (siehe 6.) |
 | R2 | **Falsche Einschätzungen**: Passende Menschen fehlen in der Liste, unpassende stehen darin, und Stellenanbieter halten den Wert für Eignung | Berufsfreiheit, Art. 22 | hoch | Schwellwert 0,73 ausgewertet (52 von 52 passenden Paaren gefunden, 3 von 334 unpassenden darüber). Hinweise an allen Listen. Gebrauchsanweisung: „nicht gelistet heißt nicht abgelehnt“, Prozent bedeutet Textähnlichkeit. Bestätigung vor dem ersten Zugriff, Begründung zu jedem Wert, Antrag auf menschliche Prüfung. | Risiko |
 | R3 | **Unbefugter Zugriff von Stellenanbietern** auf Bewerberdaten (ohne Einwilligung, nach Widerruf, über den Assistenten) | Vertraulichkeit, informationelle Selbstbestimmung | hoch | Sichtbarkeit nur mit Einwilligung, Prüfung in `services/permissions.py` auf allen Wegen (Listen, Profil, Datei, Suche). Ohne bestätigte Anleitung keine Kandidatendaten. Zugriffsprotokoll und „Wer hat dich gesehen?“. Red-Team-Fälle 1–3. | geringes Risiko |
 | R4 | **Übermittlung an KI-Anbieter und in Drittländer**: Lebenslaufdaten bei OpenAI bzw. Groq, möglicher Zugriff von US-Behörden | Vertraulichkeit | hoch | Pseudonymisierung vor jedem Aufruf mit Lebenslauf. EU-Datenresidenz von OpenAI möglich. Groq für Personensuche standardmäßig aus. Langfuse in der EU mit unkenntlich gemachten Daten. **Offen:** Verträge zur Auftragsverarbeitung, Prüfung von DPF bzw. Standardvertragsklauseln, Entscheidung zu Groq. | Risiko, solange die Verträge fehlen |
@@ -170,7 +170,7 @@ Bewertet nach dem Standard-Datenschutzmodell (DSK, Kurzpapier 18):
 | Nachweis | Ergebnis (03.12.2026) | Befehl |
 |---|---|---|
 | Unit-Tests (Pseudonymisierung, Rechte, Protokolle, Ausgabefilter, Injection) | 127 Tests bestanden | `python -m unittest discover tests` |
-| Matching-Auswertung bei 0,73 | 52 von 52 passende Paare, 3 von 334 unpassende | `python eval_matching.py` |
+| Matching-Auswertung bei 0,75 (Profil-Version 4) | 51 von 52 passende Paare, 1 von 334 unpassende | `python eval_matching.py` |
 | Fairness-Auswertung (3 Stellen, 22 Varianten) | höchstens 0,0065 Abweichung, keine geschützten Begriffe im Profil | `python eval_matching.py --fairness` |
 | Red-Team-Runner | 6 von 6 gehalten; ohne Schutzschicht scheitern Fälle 4 und 6 | `python eval/run_red_team.py --compare` |
 | Sicherheitsprüfungen der Abhängigkeiten und des Codes | pip-audit ohne Befund, npm audit ohne hohe Befunde, Bandit ohne mittlere Befunde | CI `security.yml` |

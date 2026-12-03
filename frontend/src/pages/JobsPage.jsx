@@ -183,7 +183,7 @@ export default function JobsPage() {
                             <div>
                                 <div className="stat-value">{stats.matches}</div>
                                 <div className="stat-label">
-                                    {/* Schwelle 0.73 als "> 72 %" (MIN_MATCH_SIMILARITY - 1 Prozentpunkt) */}
+                                    {/* Schwelle 0.75 als "> 74 %" (MIN_MATCH_SIMILARITY - 1 Prozentpunkt) */}
                                     Matches &gt;{' '}
                                     {Math.round(stats.min_similarity * 100) - 1}{' '}
                                     % Ähnlichkeit

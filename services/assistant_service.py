@@ -16,6 +16,7 @@ from embeddings import embed_text, strip_html_to_text
 from services import assistant_memory
 from services import ai_log
 from services.injection_guard import DATA_RULE, wrap_document
+from services.match_profile_service import neutral_titles
 from services.operator_instructions import matching_allowed
 from services.ai_clients import GROQ_API_KEY, OPENAI_BASE_URL, openai_client, groq_client
 from services.ai_usage import log_message_usage
@@ -87,7 +88,7 @@ def models_for_session():
     return {k: v for k, v in AVAILABLE_MODELS.items() if MODEL_CLIENTS.get(k) is not groq_client}
 
 
-# Niedrigerer Schwellwert als MIN_MATCH_SIMILARITY (0.73, fürs Resume<->Job-
+# Niedrigerer Schwellwert als MIN_MATCH_SIMILARITY (0.75, fürs Resume<->Job-
 # Matching zwischen zwei Matching-Profilen gleichen Formats): hier steht eine
 # kurze Frage gegen ein ganzes Profil, das liefert naturgemäß
 # niedrigere Kosinus-Ähnlichkeiten, obwohl der Treffer inhaltlich passt. Das
@@ -326,7 +327,9 @@ def _query_embedding(query):
     Ähnlichkeit haben (~0.18, unter _QUESTION_MATCH_MIN_SIMILARITY). In der
     Form einer Profilzeile (Format siehe match_profile_service) landen die
     passenden Treffer deutlich vorn (~0.57), ohne Unpassendes gleichmäßig
-    mit anzuheben wie eine vollständige Profilvorlage."""
+    mit anzuheben wie eine vollständige Profilvorlage. Berufsbezeichnungen in
+    derselben Vergleichsform wie die Profile (neutral_titles, PROFILE_VERSION 4)."""
+    query = neutral_titles(query)
     return embed_text(openai_client, f"Fachkenntnisse: {query}\nWerkzeuge und Technologien: {query}")
 
 

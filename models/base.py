@@ -19,7 +19,11 @@ Base = declarative_base()
 # unpassenden darüber (Personal-Lebensläufe gegen IT-Stellen). Das gemeinsame
 # Profil-Format hebt alle Werte gegenüber Rohtext-Embeddings an - nach
 # Änderungen am Profil-Prompt daher mit eval_matching.py neu prüfen.
-MIN_MATCH_SIMILARITY = 0.73
+# Profil-Version 4 (2026-12-03, Berufsbezeichnungen vereinheitlicht, ohne
+# Sprachen im Embedding): bei 0.73 51/52 passend, 6 von 334 unpassenden
+# darüber (bis 0.754); bei 0.75 51/52 und 1/334 (Personal-Stelle gegen
+# Bürokauffrau-Lebenslauf). Das eine passende Paar darunter liegt bei 0.725.
+MIN_MATCH_SIMILARITY = 0.75
 
 # Engine/Sessionmaker erst bei der ersten tatsächlichen Nutzung aufbauen
 # (nicht beim Modul-Import) - so wie zuvor db.get_connection(): os.environ

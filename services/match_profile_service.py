@@ -1,3 +1,4 @@
+import re
 from datetime import date
 
 from openai import APIError as OpenAIAPIError
@@ -22,7 +23,10 @@ PROFILE_MODEL = "gpt-4.1-mini"
 # 3: Fairness (KI-Verordnung Art. 10/15, AGG; eval_matching.py --fairness):
 # geschlechtsneutrale Berufsbezeichnungen, Erfahrung nur aus dem Werdegang,
 # geschützte Merkmale ausdrücklich ausgeschlossen.
-PROFILE_VERSION = 3
+# 4: Prompt unverändert, aber das Embedding entsteht aus embedding_input():
+# Berufsbezeichnungen ohne Geschlechtsform, ohne Zeile Sprachen
+# (docs/compliance/risikomanagement.md M7/M8) - alle Embeddings neu.
+PROFILE_VERSION = 4
 
 _KIND_LABELS = {"job": "Stellenangebot", "resume": "Lebenslauf"}
 
@@ -134,6 +138,59 @@ def clean_profile(raw):
     return "\n".join(lines[field] for field in PROFILE_FIELDS if field in lines)
 
 
+# --- Eingabe des Embeddings (PROFILE_VERSION 4) ------------------------------
+# Fairness-Auswertung 03.12.2026 (docs/compliance/risikomanagement.md M7/M8):
+# Das Modell schreibt Berufsbezeichnungen nicht zuverlässig neutral (Mann:
+# "Bilanzbuchhalter", Frau: "Bilanzbuchhalter:in" - 0,024 Unterschied gegen
+# eine Anzeige in männlicher Form), und eine weitere Muttersprache senkte die
+# Ähnlichkeit um bis zu 0,04. Deshalb geht ins Embedding eine
+# vereinheitlichte Fassung: Geschlechtsformen auf den Wortstamm gebracht,
+# ohne die Zeile Sprachen. Gespeichert und angezeigt wird das Profil
+# unverändert (Rolle in Kandidatenlisten, Begründung).
+
+_GENDER_RULES = [
+    # Zusätze wie (m/w/d), (w/m/d), (gn)
+    (re.compile(r"\s*\((?:[mwdfx](?:\s*/\s*[mwdfx])+|gn|all genders)\)", re.IGNORECASE), ""),
+    # Gender-Zeichen: Bilanzbuchhalter:in, *in, _in, /in, /-in, (in), :innen
+    (re.compile(r"(?<=\w)(?::|\*|_|/-?|\()in(?:nen)?\)?(?!\w)"), ""),
+    # Binnen-I: BuchhalterIn, ReferentInnen (nur nach Berufsendungen, nicht LinkedIn)
+    (re.compile(r"(?<=\w)(er|eur|or|ent|ant|ist)In(?:nen)?(?!\w)"), r"\1"),
+    # Steuerfachangestellte:r, -angestellte/r, -angestellter
+    (re.compile(r"(angestellte)(?::|\*|_|/)?r(?!\w)"), r"\1"),
+    # Psychologin, Biologin -> Psychologe, Biologe
+    (re.compile(r"(?<=\w)(log)in(?:nen)?(?!\w)"), r"\1e"),
+    # Weibliche Endung -in nach typischen Berufsendungen:
+    # Bilanzbuchhalterin, Ingenieurin, Juristin, Referentin, Assistentin
+    (re.compile(r"(?<=\w)(er|eur|or|ent|ant|ist|at|ar|är|ör|ier)in(?:nen)?(?!\w)"), r"\1"),
+    # Unregelmäßige Formen
+    (re.compile(r"ärztin(?:nen)?(?!\w)"), "arzt"),
+    (re.compile(r"Ärztin(?:nen)?(?!\w)"), "Arzt"),
+    (re.compile(r"anwältin(?:nen)?(?!\w)"), "anwalt"),
+    (re.compile(r"Anwältin(?:nen)?(?!\w)"), "Anwalt"),
+    (re.compile(r"Köchin(?:nen)?(?!\w)"), "Koch"),
+    # -frau/-mann: Pflegefachfrau/-mann -> Pflegefachkraft, Bürokauffrau -> Bürokaufleute
+    (re.compile(r"(?<=fach)(?:frau|mann)(?!\w)"), "kraft"),
+    (re.compile(r"(?<=[Kk]auf)(?:frau|mann)(?!\w)"), "leute"),
+]
+
+
+def neutral_titles(text):
+    """Bringt Berufsbezeichnungen in text auf eine geschlechtsneutrale
+    Vergleichsform (Wortstamm), für Stellen, Lebensläufe und Suchanfragen
+    gleich. Nur für das Embedding - nicht zur Anzeige gedacht."""
+    for pattern, replacement in _GENDER_RULES:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+def embedding_input(profile):
+    """Text, aus dem das Embedding eines Profils entsteht: ohne Zeile
+    Sprachen (Sprachkenntnisse prüfen Menschen anhand von Profil und
+    Lebenslauf), Berufsbezeichnungen vereinheitlicht (neutral_titles)."""
+    lines = [line for line in (profile or "").splitlines() if not line.startswith("Sprachen:")]
+    return neutral_titles("\n".join(lines))
+
+
 @traced("build-match-profile", as_type="chain", feature="matching")
 def profile_and_embed(openai_client, kind, text, logger=None):
     """Erzeugt das Matching-Profil zu text und dessen Embedding - Grundlage
@@ -158,7 +215,8 @@ def profile_and_embed(openai_client, kind, text, logger=None):
     if profile is None:
         update_observation(output=None, level="WARNING", status_message="Kein Matching-Profil erzeugt")
         return empty
-    embedding = embed_text(openai_client, profile, logger)
+    # Vergleichsfassung statt Profiltext (PROFILE_VERSION 4, embedding_input).
+    embedding = embed_text(openai_client, embedding_input(profile), logger)
     if embedding is None:
         update_observation(output=profile, level="WARNING", status_message="Kein Embedding erzeugt")
         return empty

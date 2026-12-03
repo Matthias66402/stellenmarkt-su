@@ -31,7 +31,7 @@ export default function OperatorInstructionsPage() {
 
     const m = facts ?? {
         instructions_version: null,
-        min_similarity: 0.73,
+        min_similarity: 0.75,
         candidates_per_job: 5,
         profile_version: '?',
         profile_model: '?',

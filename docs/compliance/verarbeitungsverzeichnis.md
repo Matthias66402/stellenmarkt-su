@@ -71,7 +71,7 @@ Stand: 03.12.2026 · Phase 4, Schritt 2 des Sicherheitsplans · **Entwurf, recht
 
 - **Zweck:** Bewerber:innen werden Stellenanbietern vorgeschlagen und von ihnen
   gefunden. Das umfasst:
-  - Kandidatenliste je Stelle, höchstens 5, ab 73 %
+  - Kandidatenliste je Stelle, höchstens 5, ab 75 %
   - Trefferzahlen und Einzelwerte
   - Personensuche im Assistenten
   - Profil und Lebenslauf ansehen

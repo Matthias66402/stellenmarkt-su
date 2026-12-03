@@ -44,7 +44,7 @@ Groq-Modell wählen. Eigene Modelle werden nicht trainiert.
 | # | Funktion | genutzt von | Code | Einstufung |
 |---|---|---|---|---|
 | 1 | Matching-Profil und Embedding aus Lebenslauf bzw. Stelle | automatisch beim Speichern | `services/match_profile_service.py`, `embeddings.py` | **Hochrisiko** (Kernbestandteil von 2–5) |
-| 2 | Kandidatenliste je Stelle (höchstens 5, ab 73 %), Trefferzahl, Einzelwert | `customer`, `admin` | `api/jobs.py`, `api/users.py`, `models/resume.py` | **Hochrisiko**: Anhang III Nr. 4 a, Bewerbungen analysieren und filtern, Bewerber bewerten |
+| 2 | Kandidatenliste je Stelle (höchstens 5, ab 75 %), Trefferzahl, Einzelwert | `customer`, `admin` | `api/jobs.py`, `api/users.py`, `models/resume.py` | **Hochrisiko**: Anhang III Nr. 4 a, Bewerbungen analysieren und filtern, Bewerber bewerten |
 | 3 | Personensuche im Assistenten (`search_resumes`) | `customer`, `admin` | `services/assistant_service.py` | **Hochrisiko**: wie 2 |
 | 4 | Begründung „Warum passt das?“ | alle Seiten des Matchings | `services/match_explanation_service.py` | **Hochrisiko** (Bestandteil, dient Art. 13/14/86) |
 | 5 | „Passt zu dir“: passende Stellen für Bewerber:innen | `user` | `api/resumes.py`, `models/job.py` | **Hochrisiko** (vorsorglich): Anhang III Nr. 4 a nennt das gezielte Schalten von Stellenanzeigen. Gleiches System wie 2. |
@@ -111,7 +111,7 @@ Hinweise zu den Stellenanbietern:
 | Art. 12, 19 Protokollierung | umgesetzt | `ai_decision_log`, `access_log`, 183 Tage, nur für die Administration (Phase 2, Schritt 3) | – |
 | Art. 13 Transparenz, Gebrauchsanweisung | umgesetzt | Seite `/ki-anleitung`, Bestätigung je `INSTRUCTIONS_VERSION` (Phase 2, Schritt 5) | `gebrauchsanweisung-betreiber.md` als Dokument |
 | Art. 14 Menschliche Aufsicht | umgesetzt | Hinweise an allen Listen, keine automatische Absage, Begründung, Antrag auf menschliche Prüfung (Phase 2, Schritt 2) | `menschliche-aufsicht.md` |
-| Art. 15 Genauigkeit, Robustheit, Cybersicherheit | teilweise | Matching-Auswertung bei 0,73: 52 von 52 passenden Paaren gefunden, 3 von 334 unpassenden darüber. Schutz gegen Prompt-Injection, Red-Team-Runner, Sicherheitsprüfungen in der CI (Phase 3). | Genauigkeitsangaben in die Gebrauchsanweisung (Abs. 3) |
+| Art. 15 Genauigkeit, Robustheit, Cybersicherheit | teilweise | Matching-Auswertung bei 0,75 (Profil-Version 4): 51 von 52 passenden Paaren gefunden, 1 von 334 unpassenden darüber. Fairness-Auswertung mit Ersatzmerkmalen bestanden, Modellstand überwacht, Sperrdatei (Phase 4, Schritt 5). Schutz gegen Prompt-Injection, Red-Team-Runner, Sicherheitsprüfungen in der CI (Phase 3). | Genauigkeitsangaben in die Gebrauchsanweisung (Abs. 3) |
 | Art. 16, 17 Qualitätsmanagement | offen | Branch je Phase, Review jedes Schritts, CI | `qualitaetsmanagement.md` |
 | Art. 18 Aufbewahrung der Dokumentation (10 Jahre) | offen | Git-Historie | Ablage regeln (in `qualitaetsmanagement.md`) |
 | Art. 20 Korrekturmaßnahmen, Art. 73 Vorfälle | offen | – | `vorfallmeldung.md` |
