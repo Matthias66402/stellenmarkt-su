@@ -114,11 +114,11 @@ Hinweise zu den Stellenanbietern:
 | Art. 15 Genauigkeit, Robustheit, Cybersicherheit | teilweise | Matching-Auswertung bei 0,75 (Profil-Version 4): 51 von 52 passenden Paaren gefunden, 1 von 334 unpassenden darüber. Fairness-Auswertung mit Ersatzmerkmalen bestanden, Modellstand überwacht, Sperrdatei (Phase 4, Schritt 5). Schutz gegen Prompt-Injection, Red-Team-Runner, Sicherheitsprüfungen in der CI (Phase 3). | Genauigkeitsangaben in die Gebrauchsanweisung (Abs. 3) |
 | Art. 16, 17 Qualitätsmanagement | offen | Branch je Phase, Review jedes Schritts, CI | `qualitaetsmanagement.md` |
 | Art. 18 Aufbewahrung der Dokumentation (10 Jahre) | offen | Git-Historie | Ablage regeln (in `qualitaetsmanagement.md`) |
-| Art. 20 Korrekturmaßnahmen, Art. 73 Vorfälle | offen | – | `vorfallmeldung.md` |
+| Art. 20 Korrekturmaßnahmen, Art. 73 Vorfälle | Entwurf | `vorfallmeldung.md`: Ablauf, Fristen, Anhalten mit `MATCHING_PAUSED` (Phase 4, Schritt 7) | Behörden, Ansprechperson, Speicherort des Registers |
 | Art. 43, Anhang VI Konformitätsbewertung (interne Kontrolle) | offen | – | `konformitaet.md` |
 | Art. 47, 48 Konformitätserklärung, CE-Kennzeichnung | offen | – | `konformitaet.md` |
 | Art. 49 Registrierung in der EU-Datenbank | offen | – | vor dem Inverkehrbringen, `konformitaet.md` |
-| Art. 72 Beobachtung nach dem Inverkehrbringen | teilweise | KI-Protokoll, Anträge auf menschliche Prüfung, Langfuse | `post-market-monitoring.md` |
+| Art. 72 Beobachtung nach dem Inverkehrbringen | Entwurf | `post-market-monitoring.md`, monatlich `monitoring_report.py` (Phase 4, Schritt 7) | Vorlage der Kommission prüfen, Schwellen nach 3 Monaten Betrieb prüfen |
 | Art. 86 Erklärung für Betroffene | umgesetzt | „Wer hat dich gesehen?“ mit Begründung (Phase 2, Schritt 4) | – |
 
 ## Was die Plattform für die Betreiber bereitstellt (Art. 26)

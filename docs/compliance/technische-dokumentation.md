@@ -202,7 +202,7 @@ Profile sind. Er misst nicht Eignung, Qualifikation oder Leistung.
 - Anträge auf menschliche Prüfung
 - Langfuse-Traces
 
-Die Auswertung beschreibt `post-market-monitoring.md` (offen).
+Die Auswertung beschreibt `post-market-monitoring.md` (monatlich mit `monitoring_report.py`).
 
 ## 4. Angemessenheit der Kennzahlen
 
@@ -266,4 +266,4 @@ Siehe `konformitaet.md` (offen).
 
 ## 9. Beobachtung nach dem Inverkehrbringen
 
-Siehe `post-market-monitoring.md` (offen).
+Siehe `post-market-monitoring.md`: Kennzahlen, monatlicher Bericht mit `monitoring_report.py`, Warnschwellen und Reaktion. Vorfälle: `vorfallmeldung.md`.

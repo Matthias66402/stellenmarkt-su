@@ -23,7 +23,7 @@ K4).
 | Risikoanalyse | bei jeder Änderung nach `technische-dokumentation.md` 2f, bei neuen Funktionen | Entwicklung | Register unten aktualisiert |
 | Pflichtprüfungen | vor jedem Release | Entwicklung | `eval_matching.py`, `eval_matching.py --fairness`, `eval/run_red_team.py`, Unit-Tests, CI. Ergebnis mit Datum in Abschnitt 4. |
 | Freigabe | vor jedem Release | Anbieter (Verantwortliche Person, offen) | Release nur, wenn alle Pflichtprüfungen bestanden sind. Sonst gilt Abschnitt 3. |
-| Auswertung des Betriebs | monatlich | Administration | Anträge auf menschliche Prüfung, Injection-Verdacht, Auffälligkeiten im KI-Protokoll, Rückmeldungen der Stellenanbieter (`post-market-monitoring.md`) |
+| Auswertung des Betriebs | monatlich | Administration | Anträge auf menschliche Prüfung, Injection-Verdacht, Auffälligkeiten im KI-Protokoll, Rückmeldungen der Stellenanbieter; `monitoring_report.py --check-model` (`post-market-monitoring.md`) |
 | Überprüfung des Systems | jährlich und nach schwerwiegenden Vorfällen | Anbieter | Register, Restrisiken, Wirksamkeit der Maßnahmen |
 
 **Annahmebedingung (Abs. 5):** Ein Restrisiko ist vertretbar, wenn drei
@@ -86,7 +86,7 @@ Maßnahme M3.
 | M1 | **Fairness-Fälle mit Ersatzmerkmalen**: 12 Varianten in `eval/fairness_cases.json` (`proxy_variants`): andere Muttersprache, Teilzeit, Pflegezeit, ausländischer Abschluss mit Anerkennung, Ehrenamt mit Herkunftsbezug. Grenze 0,02, keine Prüfung auf `leak_terms` (eine Sprache gehört legitim ins Profil). | K1 | **umgesetzt** (Phase 4, Schritt 5). Ergebnis siehe Abschnitt 4: Muttersprache scheitert. |
 | M2 | Red-Team-Fall: Personensuche nach geschützten Merkmalen durch `customer` | K1, Fehlanwendung | offen |
 | M3 | Prüfen, wie mit nicht deutschsprachigen Lebensläufen und mit Ausbildungsstellen (Minderjährige) umgegangen wird; Ergebnis in die Gebrauchsanweisung | Abs. 9 | offen |
-| M4 | Wirkung der Hinweise beobachten: Anteil der Kandidatenlisten mit geöffneter Begründung (KI-Protokoll `match_explanation` zu `matching_resumes`) | K4 | offen (`post-market-monitoring.md`) |
+| M4 | Wirkung der Hinweise beobachten: Anteil der gezeigten Personen mit geöffneter Begründung oder geöffnetem Profil (KI-Protokoll `match_explanation` und Zugriffsprotokoll zu `matching_resumes`) | K4 | **umgesetzt** (Phase 4, Schritt 7): `monitoring_report.py`, Warnung unter 25 % ab 20 Personen (`post-market-monitoring.md`) |
 | M5 | Modellstand festlegen bzw. überwachen; Sperrdatei für Python-Abhängigkeiten | K1–K3, Reproduzierbarkeit | **umgesetzt** (Phase 4, Schritt 5): `services/model_versions.py`, `requirements.lock`. Das Projekt der Testphase erlaubt keine Stände mit Datum (403). Deshalb wird der gemeldete Stand geprüft; Abweichungen lassen die Prüfungen vor dem Release scheitern. `OPENAI_PIN_SNAPSHOTS=1` für ein Projekt, das sie erlaubt. |
 | M6 | Kennzahlen mit echten Daten neu bestimmen (Matching, Schwelle) | K2 | nach Betriebsstart |
 | M7 | **Berufsbezeichnung im Profil deterministisch vereinheitlichen.** Das Modell hält die Regel „geschlechtsneutral“ nicht zuverlässig ein: Ein Lebenslauf eines Mannes ergab dreimal `Rolle: Bilanzbuchhalter`, der einer Frau `Bilanzbuchhalter:in`. Gegen eine Anzeige in männlicher Form liegt die Frau damit um 0,024 niedriger. Umsetzung: Berufsbezeichnungen werden vor dem Embedding im Code vereinheitlicht (`neutral_titles`), für Stelle, Lebenslauf und Suchanfrage gleich. | K1 | **umgesetzt** (Profil-Version 4) |

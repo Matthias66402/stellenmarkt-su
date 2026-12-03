@@ -89,6 +89,6 @@ Checkbox vor der ersten Nutzung.
    einem Red-Team-Lauf in die Liste.
 4. **Auffälligkeiten erkennen Betreiber nur einzeln.** Statistiken über ihre
    Vorschläge sehen sie nicht. Die Auswertung macht der Anbieter monatlich
-   (`risikomanagement.md` M4, `post-market-monitoring.md`).
-5. **Wirksamkeit der Hinweise ist nicht gemessen** (Automatisierungsgläubigkeit,
-   `risikomanagement.md` K4, M4).
+   (`risikomanagement.md` M4, `post-market-monitoring.md`, `monitoring_report.py`).
+5. **Wirksamkeit der Hinweise** misst `monitoring_report.py` nur indirekt:
+   ob Begründung oder Profil geöffnet wurden (`risikomanagement.md` K4, M4).

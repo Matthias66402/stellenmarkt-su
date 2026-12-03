@@ -23,6 +23,7 @@ Datenschutzbeauftragte. Angaben, die nur der Betreiber kennt
 | [gebrauchsanweisung-betreiber.md](gebrauchsanweisung-betreiber.md) | KI-VO Art. 13 | Entwurf 03.12.2026 (Seite `/ki-anleitung`, Version 2) |
 | [menschliche-aufsicht.md](menschliche-aufsicht.md) | KI-VO Art. 14 | Entwurf 03.12.2026 |
 | qualitaetsmanagement.md | KI-VO Art. 17, 18 | geplant |
-| post-market-monitoring.md, vorfallmeldung.md | KI-VO Art. 72, 73 | geplant |
+| [post-market-monitoring.md](post-market-monitoring.md) | KI-VO Art. 72 | Entwurf 03.12.2026 (`monitoring_report.py`) |
+| [vorfallmeldung.md](vorfallmeldung.md) | KI-VO Art. 20, 73; DSGVO Art. 33, 34 | Entwurf 03.12.2026 |
 | ki-kompetenz.md | KI-VO Art. 4 | geplant |
 | konformitaet.md | KI-VO Art. 43, 47–49, Anhang VI | geplant |

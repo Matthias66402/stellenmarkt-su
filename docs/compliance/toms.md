@@ -123,7 +123,7 @@ Schutzbedarf: **hoch**. Gründe:
 | Verträge zur Auftragsverarbeitung | **offen** (`auftragsverarbeiter.md`) |
 | Verpflichtung auf Vertraulichkeit für alle mit Admin-Zugang | **offen** |
 | Schulung zu KI und Datenschutz für Admins und Stellenanbieter | **offen** (`ki-kompetenz.md`) |
-| Ablauf bei Datenschutzvorfällen (Meldung binnen 72 Stunden, Art. 33) | **offen** (`vorfallmeldung.md`) |
+| Ablauf bei Datenschutzvorfällen (Meldung binnen 72 Stunden, Art. 33) | Entwurf (`vorfallmeldung.md` Abschnitt 4); Behörde, Ansprechperson und Register offen |
 | Gebrauchsanweisung und Pflichten der Stellenanbieter | umgesetzt (`/ki-anleitung`) |
 
 ## Offene Punkte vor dem Betrieb (Zusammenfassung)
