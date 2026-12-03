@@ -9,6 +9,7 @@ from embeddings import strip_html_to_text
 from services.ai_usage import log_token_usage
 from services.match_profile_service import profile_and_embed
 from services.pdf_service import write_html_as_pdf
+from services.pii_masking import PLACEHOLDER_RULE, Pseudonymizer
 from services.text_utils import DOCUMENT_HTML_RULE, clean_ai_response
 from services.tracing import traced, update_observation
 
@@ -22,33 +23,35 @@ def generate_resume_document(openai_client, model, user_id, spec, logger=None):
     Lässt GroqAPIStatusError/OpenAIAPIStatusError zum Aufrufer durch."""
     update_observation(input={"for_user_id": user_id, "spec": spec})
     selected_user = db.get_user(user_id)
+    # Name und Wohnort des Nutzers gehen nur als Platzhalter an die KI (auch in
+    # spec), der fertige Lebenslauf bekommt die echten Werte (services/pii_masking.py).
+    pseudonymizer = Pseudonymizer(selected_user)
+    if selected_user:
+        name = pseudonymizer.placeholder("NAME", f"{selected_user['first_name']} {selected_user['last_name']}")
+        spec = pseudonymizer.pseudonymize(spec)
     if selected_user and selected_user.get("zip") and selected_user.get("city"):
+        place = pseudonymizer.placeholder("WOHNORT", f"{selected_user['zip']} {selected_user['city']}")
         system_content = (
             "Du erstellst einen Lebenslauf auf Basis der Vorgaben des Nutzers. "
             "Name und Wohnort sind vorgegeben und müssen unverändert übernommen werden, "
             "alle weiteren Angaben (Ausbildung, Erfahrung, Qualifikationen) darfst du frei "
             "und kreativ erfinden. "
+            f"{PLACEHOLDER_RULE} "
             f"Antworte ausschließlich mit dem fertigen Lebenslauf ({DOCUMENT_HTML_RULE}), "
             "ohne zusätzliche Erklärungen."
         )
-        user_content = (
-            f"Name: {selected_user['first_name']} {selected_user['last_name']}\n"
-            f"Wohnort: {selected_user['zip']} {selected_user['city']}\n\n"
-            f"{spec}"
-        )
+        user_content = f"Name: {name}\nWohnort: {place}\n\n{spec}"
     elif selected_user:
         system_content = (
             "Du erstellst einen Lebenslauf auf Basis der Vorgaben des Nutzers. "
             "Der Name ist vorgegeben und muss unverändert übernommen werden. Einen Wohnort hat "
             "der Nutzer nicht hinterlegt - den darfst du ebenso wie alle weiteren Angaben "
             "(Ausbildung, Erfahrung, Qualifikationen) frei und kreativ erfinden. "
+            f"{PLACEHOLDER_RULE} "
             f"Antworte ausschließlich mit dem fertigen Lebenslauf ({DOCUMENT_HTML_RULE}), "
             "ohne zusätzliche Erklärungen."
         )
-        user_content = (
-            f"Name: {selected_user['first_name']} {selected_user['last_name']}\n\n"
-            f"{spec}"
-        )
+        user_content = f"Name: {name}\n\n{spec}"
     else:
         system_content = (
             "Du erstellst einen Dummy-Lebenslauf mit frei erfundenen, kreativen Personendaten  "
@@ -67,7 +70,7 @@ def generate_resume_document(openai_client, model, user_id, spec, logger=None):
         ],
     )
     log_token_usage("resume_generate", model, response)
-    resume_text = clean_ai_response(response.choices[0].message.content)
+    resume_text = pseudonymizer.restore(clean_ai_response(response.choices[0].message.content))
 
     os.makedirs(RESUME_DIR, exist_ok=True)
     filename = f"lebenslauf_{datetime.now():%Y%m%d_%H%M%S}.pdf"

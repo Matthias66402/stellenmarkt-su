@@ -201,7 +201,12 @@ export function PrivacyPage() {
                         <strong>OpenAI</strong> (OpenAI, L.L.C., USA bzw. OpenAI Ireland
                         Ltd.): Texte von Lebensläufen, Stellenangeboten und Fragen an den
                         Assistenten für Matching-Profile, Embeddings, Lebenslauf- und
-                        Anschreiben-Funktionen, Begründungen und Antworten.
+                        Anschreiben-Funktionen, Begründungen und Antworten. Dein Name, deine
+                        Anschrift, E-Mail-Adresse, Telefonnummer und dein Geburtsdatum
+                        werden in Lebensläufen vorher durch Platzhalter ersetzt; in fertige
+                        Lebensläufe und Anschreiben setzen wir sie erst danach auf unserem
+                        Server wieder ein (Pseudonymisierung). Was du selbst in Fragen an den
+                        Assistenten schreibst, geht unverändert an den Dienst.
                     </li>
                     <li>
                         <strong>Groq</strong> (Groq, Inc., USA): nur Fragen an den

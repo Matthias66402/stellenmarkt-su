@@ -8,6 +8,7 @@ import db
 from embeddings import strip_html_to_text
 from services.ai_usage import log_token_usage
 from services.match_profile_service import profile_and_embed
+from services.pii_masking import PLACEHOLDER_RULE, Pseudonymizer
 from services.pdf_service import write_html_as_pdf
 from services.resume_service import RESUME_DIR
 from services.text_utils import DOCUMENT_HTML_RULE, clean_ai_response, compact_whitespace
@@ -27,6 +28,7 @@ _TAILOR_SYSTEM_PROMPT = (
     "Dauer übertreiben; Anforderungen der Stelle ergänzen, die im Original fehlen.\n"
     "Name, Kontaktdaten, Zeiträume und Arbeitgeber unverändert übernehmen. Schreibe in "
     "der Sprache des Original-Lebenslaufs.\n"
+    f"{PLACEHOLDER_RULE}\n"
     f"Antworte ausschließlich mit dem fertigen Lebenslauf ({DOCUMENT_HTML_RULE}), "
     "ohne zusätzliche Erklärungen."
 )
@@ -37,7 +39,9 @@ _CHECK_SYSTEM_PROMPT = (
     "Zahlen, Zeiträume, übertriebene Niveaus). Umformulierungen, Kürzungen und "
     "Umsortierungen sind erlaubt und keine Abweichung. Antworte ausschließlich mit JSON "
     'der Form {"unsupported": ["<kurze Beschreibung der unbelegten Angabe>", ...]} - '
-    "eine leere Liste, wenn alles belegt ist. Schreibe in der Sprache des Lebenslaufs."
+    "eine leere Liste, wenn alles belegt ist. Schreibe in der Sprache des Lebenslaufs. "
+    "Platzhalter in eckigen Klammern wie [NAME_1] stehen für persönliche Angaben und sind "
+    "keine Abweichung."
 )
 
 
@@ -88,7 +92,10 @@ def draft_tailored_resume(openai_client, model, resume, job, logger=None):
     Ähnlichkeit zur Stelle vor und nach dem Zuschneiden. Lässt
     GroqAPIStatusError/OpenAIAPIStatusError zum Aufrufer durch."""
     update_observation(input={"resume_id": resume["id"], "job_id": job["id"], "job_position": job["position"]})
-    original = compact_whitespace(resume["content"])
+    # Die KI sieht statt Name, Anschrift, E-Mail usw. nur Platzhalter; der
+    # Entwurf bekommt danach die echten Werte zurück (services/pii_masking.py).
+    pseudonymizer = Pseudonymizer(db.get_user(resume["user_id"]))
+    original = pseudonymizer.pseudonymize(compact_whitespace(resume["content"]))
     response = openai_client.chat.completions.create(
         model=model,
         name="resume_tailor",  # Name der Generation in Langfuse
@@ -98,9 +105,11 @@ def draft_tailored_resume(openai_client, model, resume, job, logger=None):
         ],
     )
     log_token_usage("resume_tailor", model, response)
-    draft_html = clean_ai_response(response.choices[0].message.content)
+    draft_pseudonymized = clean_ai_response(response.choices[0].message.content)
 
-    unsupported = _check_unsupported_claims(openai_client, model, original, draft_html, logger)
+    unsupported = _check_unsupported_claims(openai_client, model, original, draft_pseudonymized, logger)
+    draft_html = pseudonymizer.restore(draft_pseudonymized)
+    unsupported = [pseudonymizer.restore(item) for item in unsupported]
     # Wie beim Speichern über das Matching-Profil, damit similarity_after mit
     # den gespeicherten Embeddings vergleichbar ist.
     draft_embedding = profile_and_embed(openai_client, "resume", strip_html_to_text(draft_html), logger)["embedding"]

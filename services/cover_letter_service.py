@@ -1,8 +1,10 @@
 import re
 from datetime import date
 
+import db
 from embeddings import strip_html_to_text
 from services.ai_usage import log_token_usage
+from services.pii_masking import PLACEHOLDER_RULE, Pseudonymizer
 from services.text_utils import LETTER_HTML_RULE, clean_ai_response, compact_whitespace
 from services.tracing import traced, update_observation
 
@@ -19,9 +21,10 @@ _COVER_LETTER_SYSTEM_PROMPT = (
     "Lebenslauf nicht abdeckt, nicht behaupten - höchstens Lernbereitschaft betonen.\n"
     "Absender (Name, Anschrift, Kontaktdaten) wörtlich aus dem Lebenslauf übernehmen - Straße "
     "und Hausnummer nur, wenn sie dort stehen, sonst nur PLZ und Ort; niemals eine Adresse, "
-    "Telefonnummer oder E-Mail erfinden oder Platzhalter einsetzen. Empfänger mit der "
+    "Telefonnummer oder E-Mail erfinden. Empfänger mit der "
     "angegebenen Anschrift des Unternehmens. Ist keine Ansprechperson bekannt, die Anrede "
     "'Sehr geehrte Damen und Herren' verwenden. Schreibe in der Sprache des Stellenangebots.\n"
+    f"{PLACEHOLDER_RULE} Das gilt auch für Absender und Unterschrift.\n"
     f"Antworte ausschließlich mit dem fertigen Schreiben ({LETTER_HTML_RULE}), "
     "ohne zusätzliche Erklärungen."
 )
@@ -68,6 +71,10 @@ def draft_cover_letter(openai_client, model, resume, job, customer):
         f"Position: {job['position']}\n\n{compact_whitespace(strip_html_to_text(job['content']))}"
     )
     today = f"{date.today():%d.%m.%Y}"
+    # Lebenslauf nur mit Platzhaltern statt Name, Anschrift, E-Mail usw. - das
+    # Schreiben bekommt danach die echten Werte (services/pii_masking.py).
+    pseudonymizer = Pseudonymizer(db.get_user(resume["user_id"]))
+    resume_text = pseudonymizer.pseudonymize(compact_whitespace(resume["content"]))
     response = openai_client.chat.completions.create(
         model=model,
         name="cover_letter",  # Name der Generation in Langfuse
@@ -76,11 +83,12 @@ def draft_cover_letter(openai_client, model, resume, job, customer):
             {"role": "user", "content": (
                 f"DATUM: {today}\n\n"
                 f"STELLENANGEBOT:\n{job_text}\n\n"
-                f"LEBENSLAUF:\n{compact_whitespace(resume['content'])}"
+                f"LEBENSLAUF:\n{resume_text}"
             )},
         ],
     )
     log_token_usage("cover_letter", model, response)
-    letter_html = _mark_letter_parts(clean_ai_response(response.choices[0].message.content), today)
+    letter_html = pseudonymizer.restore(clean_ai_response(response.choices[0].message.content))
+    letter_html = _mark_letter_parts(letter_html, today)
     update_observation(output=letter_html)
     return letter_html

@@ -1,9 +1,15 @@
-"""Maskierung personenbezogener Daten für Langfuse-Traces und App-Logs.
+"""Maskierung personenbezogener Daten für Langfuse-Traces, App-Logs und
+KI-Aufrufe.
 
-Die KI-Anbieter bekommen weiterhin den Klartext (Anschreiben und Lebensläufe
-brauchen den echten Namen) - maskiert wird nur, was die App selbst
-protokolliert: Span-Attribute vor dem Export an Langfuse (services/tracing.py)
-und jede Log-Zeile (install_log_masking(), aufgerufen in app.py).
+- mask_text(): unumkehrbar (<NAME>, <E-MAIL> ...) - für alles, was die App
+  protokolliert: Span-Attribute vor dem Export an Langfuse
+  (services/tracing.py), jede Log-Zeile (install_log_masking(), app.py) -
+  und für Texte an die KI, deren Ergebnis keine Personendaten braucht
+  (Matching-Profil, services/match_profile_service.py).
+- Pseudonymizer: umkehrbar ([NAME_1], [E-MAIL_1] ...) - für KI-Aufrufe, deren
+  Ergebnis die Daten wieder enthalten muss (Zuschneiden, Anschreiben,
+  Lebenslauf erzeugen). Die KI bekommt Platzhalter, restore() setzt danach
+  serverseitig die echten Werte ein (DSGVO Art. 25/32, Pseudonymisierung).
 
 Erkennung ohne NER, bewusst deterministisch:
 - Namen der registrierten Nutzer (Tabelle users) als Ersetzungsliste,
@@ -24,7 +30,9 @@ import time
 
 # --- Regex-Regeln -----------------------------------------------------------
 
-_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# Vor der Endung ist ein Zeilenumbruch erlaubt: Die Textextraktion aus PDFs
+# trennt Adressen gelegentlich ("name@firma" + Umbruch + ".de").
+_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\s{0,2}\.[A-Za-z]{2,}")
 
 # Telefonnummer = beginnt mit + oder 0, mindestens 7 Ziffern insgesamt, Gruppen
 # durch Leerzeichen, / oder - getrennt (z.B. "+49 30 1234567", "0171/1234567",
@@ -229,3 +237,132 @@ def install_log_masking():
 
     logging.setLogRecordFactory(factory)
     _log_masking_installed = True
+
+
+# --- Umkehrbare Pseudonymisierung für KI-Aufrufe ------------------------------
+
+# Hinweis für die System-Prompts der KI-Aufrufe mit Pseudonymizer.
+PLACEHOLDER_RULE = (
+    "Personenbezogene Angaben (Name, Anschrift, E-Mail, Telefon, Geburtsdatum) stehen als Platzhalter "
+    "in eckigen Klammern im Text, z.B. [NAME_1]. Übernimm sie genau so (gleiche Schreibweise, mit "
+    "Klammern) an die passende Stelle - sie werden danach durch die echten Angaben ersetzt. Verwende "
+    "nur Platzhalter, die im Text vorkommen: Fehlt eine Angabe (z.B. keine E-Mail oder Telefonnummer), "
+    "lass sie ganz weg - erfinde weder Platzhalter noch Angaben."
+)
+
+# Toleriert, was Modelle gelegentlich daraus machen: Leerzeichen in der Klammer.
+# Jede Form [GROSSBUCHSTABEN_Zahl] - auch von der KI erfundene wie [TEL_1],
+# damit restore() sie entfernen kann.
+_PLACEHOLDER_RE = re.compile(r"\[\s*([A-ZÄÖÜ][A-ZÄÖÜ-]*_\d+)\s*\]")
+# Aufräumen nach dem Entfernen erfundener Platzhalter (vorher durch _GONE
+# markiert): Trenner davor oder danach (" | ", ", ", " · ") und dadurch leer
+# gewordene Zeilen im Absender ("<br><br>", "<p><br>", "<br></p>").
+_GONE = "\x00"
+_CLEANUP_RES = [
+    (re.compile(r"[ \t]*[|·,][ \t]*" + _GONE), ""),
+    (re.compile(_GONE + r"[ \t]*[|·,][ \t]*"), ""),
+    (re.compile(_GONE), ""),
+    (re.compile(r"(?:<br\s*/?>\s*){2,}"), "<br>"),
+    (re.compile(r"<p>\s*(?:<br\s*/?>\s*)+"), "<p>"),
+    (re.compile(r"(?:\s*<br\s*/?>)+\s*</p>"), "</p>"),
+    (re.compile(r"<p>\s*</p>"), ""),
+]
+
+
+class Pseudonymizer:
+    """Ersetzt Personendaten durch nummerierte Platzhalter und setzt sie in der
+    Antwort der KI wieder ein. Eine Instanz je Vorgang - derselbe Wert
+    bekommt in allen Texten des Vorgangs denselben Platzhalter.
+
+    Erkannt werden:
+    - Name der Person (person: dict mit first_name/last_name, z.B. der
+      Nutzer): "Vorname Nachname", "Nachname, Vorname", Nachname (ab 3
+      Zeichen) und Vorname allein (ab 3 Zeichen), Groß-/Kleinschreibung egal.
+    - ihr Wohnort aus dem Konto ("PLZ Ort"), falls hinterlegt.
+    - per Regex wie mask_text(): Straße + Hausnummer (samt PLZ/Ort), E-Mail,
+      Telefon, IBAN, gekennzeichnetes Geburtsdatum.
+    Namen anderer Personen (z.B. Referenzen im Lebenslauf) werden nicht
+    erkannt - wie bei mask_text() nur die bekannten."""
+
+    def __init__(self, person=None):
+        self._by_value = {}
+        self._by_token = {}
+        self._counts = {}
+        person = person or {}
+        first, last = (person.get("first_name") or "").strip(), (person.get("last_name") or "").strip()
+        terms = []
+        if first and last:
+            terms += [f"{first} {last}", f"{last}, {first}"]
+        terms += [t for t in (last, first) if len(t) >= 3]
+        self._names_re = None
+        if terms:
+            alternatives = "|".join(re.escape(t).replace(r"\ ", r"\s+")
+                                    for t in sorted(set(terms), key=len, reverse=True))
+            self._names_re = re.compile(r"(?<![\w-])(?:" + alternatives + r")(?![\w-])", re.IGNORECASE)
+        place = " ".join(filter(None, [(person.get("zip") or "").strip(), (person.get("city") or "").strip()]))
+        self._place_re = (re.compile(r"(?<![\w-])" + re.escape(place).replace(r"\ ", r"\s+") + r"(?![\w-])")
+                          if person.get("zip") and person.get("city") else None)
+
+    def _token(self, kind, value):
+        key = (kind, value)
+        if key not in self._by_value:
+            self._counts[kind] = self._counts.get(kind, 0) + 1
+            token = f"[{kind}_{self._counts[kind]}]"
+            self._by_value[key] = token
+            self._by_token[token[1:-1]] = value
+        return self._by_value[key]
+
+    def _sub(self, regex, kind, text):
+        return regex.sub(lambda m: self._token(kind, m.group(0)), text)
+
+    def pseudonymize(self, text):
+        """text mit Platzhaltern statt Personendaten."""
+        if not text:
+            return text
+        # Reihenfolge: Adresse (inkl. PLZ/Ort) vor dem Wohnort allein, E-Mail
+        # vor den Namen (sonst wird "claudia.k@..." zu "[NAME_1].k@..."), IBAN
+        # vor Telefon. Namen nur als ganzes Wort, "Müllerstraße 5" bleibt so
+        # eine Adresse.
+        text = self._sub(_ADDRESS_RE, "ADRESSE", text)
+        text = self._sub(_EMAIL_RE, "E-MAIL", text)
+        text = self._sub(_IBAN_RE, "IBAN", text)
+        if self._names_re is not None:
+            text = self._sub(self._names_re, "NAME", text)
+        if self._place_re is not None:
+            text = self._sub(self._place_re, "WOHNORT", text)
+        text = _BIRTHDATE_RE.sub(lambda m: m.group(1) + self._token("GEBURTSDATUM", m.group(2)), text)
+        return _PHONE_RE.sub(
+            lambda m: self._token("TELEFON", m.group(0)) if sum(c.isdigit() for c in m.group(0)) >= 7 else m.group(0),
+            text)
+
+    def placeholder(self, kind, value):
+        """Platzhalter für einen bekannten Wert (z.B. kind="NAME" für den Namen
+        aus dem Konto), ohne ihn im Text suchen zu müssen."""
+        return self._token(kind, value)
+
+    def restore(self, text):
+        """Setzt die echten Werte für alle Platzhalter dieses Vorgangs ein.
+        Von der KI erfundene Platzhalter (z.B. [E-MAIL_1], obwohl der
+        Lebenslauf keine E-Mail enthält) werden entfernt, samt dadurch leer
+        gewordener Zeilen - sonst stünden sie im fertigen Dokument."""
+        if not text:
+            return text
+        unknown = []
+
+        def replace(match):
+            value = self._by_token.get(match.group(1))
+            if value is None:
+                unknown.append(match.group(0))
+                return _GONE
+            return value
+
+        text = _PLACEHOLDER_RE.sub(replace, text)
+        if unknown:
+            for regex, replacement in _CLEANUP_RES:
+                text = regex.sub(replacement, text)
+        return text
+
+    @property
+    def values(self):
+        """Alle ersetzten Originalwerte (für Tests/Prüfungen)."""
+        return list(self._by_token.values())

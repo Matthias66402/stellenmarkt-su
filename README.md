@@ -293,6 +293,12 @@ Ablehnungen liefern `{error, reason, retry_after}` plus `Retry-After`, die Start
 
 `services/pii_masking.py` maskiert, was die App protokolliert: Span-Attribute vor dem Export an Langfuse, Score-Kommentare und jede Log-Zeile (`install_log_masking()` in `app.py`). Der Assistent nutzt dieselben Regeln ohne Namen für seine Antworten (siehe oben).
 
+**Vor KI-Aufrufen** (DSGVO Art. 25/32, Phase 1 Schritt 4) gehen Lebensläufe nicht mehr im Klartext an OpenAI/Groq:
+- **Matching-Profil** (`profile_and_embed`, nur `kind="resume"`): Text vorher mit `mask_text()` maskiert, das Profil braucht keine Personendaten.
+- **Zuschneiden, Prüfschritt, Anschreiben, Lebenslauf erzeugen:** umkehrbar mit `Pseudonymizer` – Name (aus dem Konto, auch „Nachname, Vorname“, Nachname bzw. Vorname allein, Groß-/Kleinschreibung egal), Wohnort aus dem Konto sowie per Regex Anschrift, E-Mail, Telefon, IBAN und Geburtsdatum werden zu `[NAME_1]`, `[ADRESSE_1]`, `[E-MAIL_1]` …; der Prompt verlangt, sie unverändert zu übernehmen (`PLACEHOLDER_RULE`), `restore()` setzt danach serverseitig die echten Werte ein. Von der KI erfundene Platzhalter (z.B. `[E-MAIL_1]` bei einem Lebenslauf ohne E-Mail) werden samt leerer Zeile entfernt.
+- **Nicht pseudonymisiert:** Fragen an den Assistenten (Freitext), Namen Dritter im Lebenslauf (z.B. Referenzen) und „Warum passt das?“ (nur die Matching-Profile, ohnehin ohne Personendaten).
+- Tests: `tests/test_pseudonymization.py` (kein Name und keine Kontaktdaten in den Prompts, Rückersetzung).
+
 | Daten | Ersetzung | Erkennung |
 |---|---|---|
 | Namen registrierter Nutzer | `<NAME>` | Liste aus `users`, Cache 5 min, nach Nutzeränderung sofort erneuert |
@@ -303,7 +309,7 @@ Ablehnungen liefern `{error, reason, retry_after}` plus `Retry-After`, die Start
 
 Langfuse serialisiert JSON mit `ensure_ascii`, der Hook parst JSON-Werte deshalb vor dem Maskieren.
 
-**Nicht maskiert:** Anfragen an OpenAI und Groq (Anschreiben und Lebenslauf brauchen Namen und Anschrift), DB-Inhalte (u.a. IPs in `assistant_requests`, Gesprächsverlauf in `checkpoints*`, nach 7 Tagen gelöscht) sowie `short_name`, Firmennamen, Stellenorte ohne Straße und interne IPs.
+**Nicht maskiert:** Fragen an den Assistenten, DB-Inhalte (u.a. IPs in `assistant_requests`, Gesprächsverlauf in `checkpoints*`, nach 7 Tagen gelöscht) sowie `short_name`, Firmennamen, Stellenorte ohne Straße und interne IPs.
 
 **Grenze:** Namen, die nicht in `users` stehen (z.B. Ansprechpartner in Stellenanzeigen), werden nicht erkannt. Ältere Traces lassen sich nur in Langfuse löschen. Neue Regeln in `tests/test_pii_masking.py` absichern.
 

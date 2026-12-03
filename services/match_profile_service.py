@@ -2,6 +2,7 @@ from openai import APIError as OpenAIAPIError
 
 from embeddings import embed_text, strip_html_to_text
 from services.ai_usage import log_token_usage
+from services.pii_masking import mask_text
 from services.tracing import traced, update_observation
 
 # Modell für die Profil-Erzeugung - bewusst fest statt des im Assistenten
@@ -86,6 +87,12 @@ def profile_and_embed(openai_client, kind, text, logger=None):
     Rückfall auf ein Embedding des Rohtexts, das mit den Profil-Embeddings
     nicht vergleichbar wäre). backfill_embeddings.py holt fehlende Profile
     später nach."""
+    # Lebensläufe gehen nur maskiert an die KI (Name, Anschrift, E-Mail,
+    # Telefon, Geburtsdatum -> <NAME> usw.): Das Profil lässt diese Angaben
+    # ohnehin weg, die KI braucht sie also gar nicht (DSGVO Art. 5 Abs. 1 c,
+    # Datenminimierung). Stellenangebote enthalten keine Bewerberdaten.
+    if kind == "resume":
+        text = mask_text(text)
     # version = Stand des Profil-Prompts: Traces vor/nach einer Prompt-Änderung
     # lassen sich in Langfuse danach filtern und vergleichen.
     update_observation(input={"kind": kind, "text": text}, version=str(PROFILE_VERSION))
