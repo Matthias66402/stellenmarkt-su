@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import DOMPurify from 'dompurify'
 import { apiDelete, apiGet, apiGetBlob, apiPost } from '../api/client'
 import { formatDate } from './JobTable'
+import AiBadge, { AiDraftNotice } from './AiBadge'
 
 // created_at kommt als UTC ohne Zeitzone aus der DB (CURRENT_TIMESTAMP in
 // Etc/UTC) - erst mit 'Z' rechnet der Browser korrekt in Ortszeit um.
@@ -130,6 +131,7 @@ export default function CoverLetterPanel({ jobId, jobPosition, resume }) {
                                         <i className="fa-regular fa-file-lines" />{' '}
                                         {formatDateTime(letter.created_at)}
                                     </span>
+                                    <AiBadge label="KI-Entwurf" />
                                 </button>
                             </li>
                         ))}
@@ -236,6 +238,7 @@ function CoverLetterModal({ letter, filename, isNew, onDelete, onClose }) {
                     </button>
                 </div>
                 <div className="tailor-modal-body">
+                    <AiDraftNotice />
                     <div
                         className="tailor-preview cover-letter-preview"
                         dangerouslySetInnerHTML={{

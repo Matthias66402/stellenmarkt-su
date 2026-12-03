@@ -2435,3 +2435,14 @@ html.react-app .delete-account .danger-btn:disabled {
 html.react-app .data-export .subtle-btn {
     margin-top: 12px;
 }
+
+/* KI-Kennzeichnung (Art. 50 KI-Verordnung), frontend/src/components/AiBadge.jsx */
+.status-chip.ai-badge { background: #e8eef8; color: #2c4f86; }
+.ai-notice {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-left: 3px solid #2c4f86;
+    background: #f2f6fc;
+    color: #2c3e5a;
+    font-size: 0.85rem;
+}

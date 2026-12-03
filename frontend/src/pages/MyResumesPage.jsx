@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { API_BASE, apiDelete, apiGet, apiPost } from '../api/client'
 import { useConfirm } from '../components/ConfirmProvider'
 import DetailHeader from '../components/DetailHeader'
+import AiBadge from '../components/AiBadge'
 import { formatDate } from '../components/JobTable'
 import MatchExplanation from '../components/MatchExplanation'
 import VisibilityConsent from '../components/VisibilityConsent'
@@ -154,6 +155,7 @@ export default function MyResumesPage() {
                                     {selectedResume.target_job_position}
                                 </span>
                             )}
+                            {selectedResume.ai_generated && <AiBadge />}
                         </>
                     )
                 }
@@ -209,6 +211,9 @@ export default function MyResumesPage() {
                                                     : ''}
                                                 {resume.target_job_position
                                                     ? ` · angepasst für ${resume.target_job_position}`
+                                                    : ''}
+                                                {resume.ai_generated
+                                                    ? ' · mit KI erstellt'
                                                     : ''}
                                             </option>
                                         ))}

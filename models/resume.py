@@ -21,14 +21,16 @@ class Resume(Base):
     # Auf diese Stelle zugeschnittene Version (NULL = allgemeine Version). Zählt im
     # Matching nur für die Zielstelle, siehe find_matching_resumes.
     target_job_id = Column(Integer, ForeignKey("jobs.id"))
+    # Von der KI erzeugt (Art. 50 KI-Verordnung), siehe db/db_init.py.
+    ai_generated = Column(Boolean, nullable=False, default=False, server_default="false")
 
 
 def create_resume(content, document_link, user_id, match_profile=None, match_profile_version=None, embedding=None,
-                  target_job_id=None):
+                  target_job_id=None, ai_generated=False):
     with get_session() as session:
         resume = Resume(content=content, document_link=document_link, user_id=user_id, match_profile=match_profile,
                         match_profile_version=match_profile_version, embedding=embedding,
-                        target_job_id=target_job_id)
+                        target_job_id=target_job_id, ai_generated=ai_generated)
         session.add(resume)
         session.flush()
         return resume.id

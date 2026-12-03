@@ -25,6 +25,8 @@ class Job(Base):
     match_profile_version = Column(Integer)
     embedding = Column(Vector(1536))
     deleted = Column(Boolean, nullable=False, default=False, server_default="false")
+    # Von der KI erzeugt (Art. 50 KI-Verordnung), siehe db/db_init.py.
+    ai_generated = Column(Boolean, nullable=False, default=False, server_default="false")
 
 
 def _position_search_filter(search):
@@ -189,12 +191,13 @@ def get_active_job(job_id):
 
 
 def create_job(position, content, valid_from, valid_until, customer_id, document_link=None, zip_code=None, city=None,
-               match_profile=None, match_profile_version=None, embedding=None):
+               match_profile=None, match_profile_version=None, embedding=None, ai_generated=False):
     with get_session() as session:
         session.add(Job(
             position=position, content=content, valid_from=valid_from, valid_until=valid_until,
             customer_id=customer_id, document_link=document_link, zip=zip_code, city=city,
             match_profile=match_profile, match_profile_version=match_profile_version, embedding=embedding,
+            ai_generated=ai_generated,
         ))
 
 

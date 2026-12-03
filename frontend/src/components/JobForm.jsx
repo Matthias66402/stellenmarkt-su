@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { API_BASE } from '../api/client'
 import JobUploadDropzone from './JobUploadDropzone'
 import RichTextEditor from './RichTextEditor'
+import { AiDraftNotice } from './AiBadge'
 
 export default function JobForm({
     mode,
@@ -21,6 +22,8 @@ export default function JobForm({
         valid_from: initial?.valid_from || '',
         valid_until: initial?.valid_until || '',
         document_link: initial?.document_link || '',
+        // Beschreibung stammt aus der KI-Auswertung des Uploads (KI-Kennzeichnung)
+        ai_generated: initial?.ai_generated || false,
     })
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
@@ -39,6 +42,7 @@ export default function JobForm({
             valid_from: data.valid_from || v.valid_from,
             valid_until: data.valid_until || v.valid_until,
             document_link: data.document_link || v.document_link,
+            ai_generated: Boolean(data.content) || v.ai_generated,
         }))
     }
 
@@ -133,6 +137,13 @@ export default function JobForm({
             )}
             <div>
                 <label htmlFor="content">Beschreibung</label>
+                {values.ai_generated && (
+                    <AiDraftNotice>
+                        Die Beschreibung hat eine KI aus deinem Dokument
+                        zusammengefasst. Bitte prüfe sie; die Stelle wird als
+                        „Mit KI erstellt“ gekennzeichnet.
+                    </AiDraftNotice>
+                )}
                 <RichTextEditor
                     value={values.content}
                     onChange={(html) => set('content', html)}

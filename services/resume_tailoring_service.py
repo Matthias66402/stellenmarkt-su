@@ -130,10 +130,10 @@ def save_tailored_resume(openai_client, user_id, job_id, html, logger=None):
     generate_resume_document. Gibt die id des neuen Eintrags zurück."""
     os.makedirs(RESUME_DIR, exist_ok=True)
     filename = f"lebenslauf_{datetime.now():%Y%m%d_%H%M%S}.pdf"
-    write_html_as_pdf(html, os.path.join(RESUME_DIR, filename))
+    write_html_as_pdf(html, os.path.join(RESUME_DIR, filename), ai_generated=True)
     file_url = url_for('view_resume', filename=filename)
     update_observation(input={"job_id": job_id})
     match_fields = profile_and_embed(openai_client, "resume", strip_html_to_text(html), logger)
-    resume_id = db.create_resume(html, file_url, user_id, target_job_id=job_id, **match_fields)
+    resume_id = db.create_resume(html, file_url, user_id, target_job_id=job_id, ai_generated=True, **match_fields)
     update_observation(output={"resume_id": resume_id, "document_link": file_url})
     return resume_id

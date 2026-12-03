@@ -51,18 +51,31 @@ def _blocking_url_fetcher():
     return URLFetcher(allowed_protocols=())
 
 
-def _html_document(html_fragment):
+# Maschinenlesbare KI-Kennzeichnung (Art. 50 Abs. 2 KI-Verordnung): WeasyPrint
+# übernimmt diese <meta>-Angaben in die PDF-Metadaten (keywords -> Keywords,
+# description -> Subject, generator -> Creator, auch ins XMP). Sichtbar wird das
+# Dokument bewusst nicht gestempelt - ein Lebenslauf oder Anschreiben geht so an
+# Arbeitgeber; die sichtbare Kennzeichnung steht in der Anwendung.
+AI_PDF_META = (
+    '<meta name="keywords" content="KI-generiert, AI-generated">'
+    '<meta name="description" content="Mit KI erstellt (Art. 50 KI-Verordnung) - Stellenmarkt-AI">'
+    '<meta name="generator" content="Stellenmarkt-AI (KI-generiert)">'
+)
+
+
+def _html_document(html_fragment, ai_generated=False):
+    meta = AI_PDF_META if ai_generated else ""
     document = (
-        f"<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>{_PDF_STYLESHEET}</style></head>"
+        f"<!DOCTYPE html><html><head><meta charset=\"utf-8\">{meta}<style>{_PDF_STYLESHEET}</style></head>"
         f"<body>{html_fragment}</body></html>"
     )
     return HTML(string=document, url_fetcher=_blocking_url_fetcher())
 
 
-def write_html_as_pdf(html_fragment, output_path):
-    _html_document(html_fragment).write_pdf(output_path)
+def write_html_as_pdf(html_fragment, output_path, ai_generated=False):
+    _html_document(html_fragment, ai_generated).write_pdf(output_path)
 
 
-def html_to_pdf_bytes(html_fragment):
+def html_to_pdf_bytes(html_fragment, ai_generated=False):
     """Wie write_html_as_pdf, aber ohne Datei - für direkte Downloads."""
-    return _html_document(html_fragment).write_pdf()
+    return _html_document(html_fragment, ai_generated).write_pdf()

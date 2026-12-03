@@ -18,6 +18,7 @@ import { useConfirm } from '../components/ConfirmProvider'
 import DataExport from '../components/DataExport'
 import DeleteAccount from '../components/DeleteAccount'
 import DetailHeader from '../components/DetailHeader'
+import AiBadge from '../components/AiBadge'
 import { formatDate } from '../components/JobTable'
 import MatchExplanation from '../components/MatchExplanation'
 import ResumeViewerWindow from '../components/ResumeViewerWindow'
@@ -270,6 +271,14 @@ export default function UserEditPage() {
                                             <span className="side-item-meta">
                                                 Angepasst für{' '}
                                                 {resume.target_job_position}
+                                            </span>
+                                        )}
+                                        {/* Nur für Admin und die Person selbst: Stellenanbieter
+                                            sollen Bewerber:innen nicht danach einordnen
+                                            (maschinenlesbar steht es im PDF). */}
+                                        {resume.ai_generated && (isAdmin || isOwn) && (
+                                            <span className="side-item-meta">
+                                                <AiBadge />
                                             </span>
                                         )}
                                     </li>

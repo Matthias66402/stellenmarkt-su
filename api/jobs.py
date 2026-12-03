@@ -213,6 +213,7 @@ def create_job():
             zip: {type: string}
             city: {type: string}
             document_link: {type: string}
+            ai_generated: {type: boolean, description: "Beschreibung stammt aus der KI-Auswertung eines hochgeladenen Dokuments (KI-Kennzeichnung)."}
     responses:
       201:
         description: Stelle wurde angelegt.
@@ -246,7 +247,8 @@ def create_job():
 
     match_fields = profile_and_embed(openai_client, "job", job_profile_input(position, content), current_app.logger)
     db.create_job(position, content, valid_from, valid_until, int(customer_id),
-                  document_link=document_link, zip_code=zip_code, city=city, **match_fields)
+                  document_link=document_link, zip_code=zip_code, city=city,
+                  ai_generated=bool(data.get("ai_generated")), **match_fields)
     return jsonify(success=True), 201
 
 

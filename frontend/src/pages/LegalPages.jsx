@@ -280,6 +280,15 @@ export function PrivacyPage() {
                     erklärt jede Einschätzung. Der Assistent ist eine KI; seine Antworten
                     können Fehler enthalten.
                 </p>
+                <p>
+                    Texte, die eine KI erstellt hat, kennzeichnen wir (Art. 50
+                    KI-Verordnung): Stellenanzeigen, Lebensläufe und Anschreiben tragen
+                    in der Anwendung den Hinweis „Mit KI erstellt“ bzw. „KI-Entwurf“, die
+                    zugehörigen PDF-Dateien den Vermerk „KI-generiert“ in ihren
+                    Dokumenteigenschaften. Diesen Vermerk kann jeder sehen, dem du die
+                    Datei schickst; sichtbar auf den Seiten des Dokuments steht er
+                    nicht.
+                </p>
 
                 <h2>7. Speicherdauer</h2>
                 <p>

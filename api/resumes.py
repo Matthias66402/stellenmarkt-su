@@ -594,7 +594,7 @@ def cover_letter_pdf(letter_id):
     name = "_".join(filter(None, ["Motivationsschreiben", position[:60]]))
 
     return Response(
-        html_to_pdf_bytes(letter["content"]),
+        html_to_pdf_bytes(letter["content"], ai_generated=True),  # Anschreiben sind immer KI-Entwürfe
         mimetype="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'},
     )

@@ -135,13 +135,13 @@ def generate_joboffer(openai_client, model, customer_id, spec, logger=None):
 
     os.makedirs(JOBOFFER_DIR, exist_ok=True)
     filename = f"stellenangebot_{datetime.now():%Y%m%d_%H%M%S}.pdf"
-    write_html_as_pdf(joboffer_text, os.path.join(JOBOFFER_DIR, filename))
+    write_html_as_pdf(joboffer_text, os.path.join(JOBOFFER_DIR, filename), ai_generated=True)
     file_url = url_for('view_joboffer', filename=filename)
     # Wie beim manuellen Anlegen (POST /api/jobs): Embedding über das Matching-
     # Profil statt über den Rohtext, sonst wäre die Stelle mit den Profil-
     # Embeddings der Lebensläufe nicht vergleichbar.
     match_fields = profile_and_embed(openai_client, "job", job_profile_input(position, joboffer_text), logger)
     db.create_job(position, joboffer_text, valid_from, valid_until, customer_id, file_url, zip_code, city,
-                  **match_fields)
+                  ai_generated=True, **match_fields)
     update_observation(output={"position": position, "zip": zip_code, "city": city, "document_link": file_url})
     return file_url

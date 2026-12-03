@@ -74,10 +74,10 @@ def generate_resume_document(openai_client, model, user_id, spec, logger=None):
 
     os.makedirs(RESUME_DIR, exist_ok=True)
     filename = f"lebenslauf_{datetime.now():%Y%m%d_%H%M%S}.pdf"
-    write_html_as_pdf(resume_text, os.path.join(RESUME_DIR, filename))
+    write_html_as_pdf(resume_text, os.path.join(RESUME_DIR, filename), ai_generated=True)
     file_url = url_for('view_resume', filename=filename)
     match_fields = profile_and_embed(openai_client, "resume", strip_html_to_text(resume_text), logger)
-    resume_id = db.create_resume(resume_text, file_url, user_id, **match_fields)
+    resume_id = db.create_resume(resume_text, file_url, user_id, ai_generated=True, **match_fields)
     update_observation(output={"resume_id": resume_id, "document_link": file_url})
     return resume_id
 

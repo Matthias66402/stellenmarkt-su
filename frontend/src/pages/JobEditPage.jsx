@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom'
 import DOMPurify from 'dompurify'
 import { API_BASE, apiDelete, apiGet, apiPost, apiPut } from '../api/client'
 import DetailHeader from '../components/DetailHeader'
+import AiBadge, { AiDraftNotice } from '../components/AiBadge'
 import JobForm from '../components/JobForm'
 import MatchExplanation from '../components/MatchExplanation'
 import TailorResumePanel from '../components/TailorResumePanel'
@@ -156,6 +157,7 @@ export default function JobEditPage() {
                                 {place}
                             </span>
                         )}
+                        {job.ai_generated && <AiBadge />}
                         <span className={`status-chip ${status.key}`}>
                             {status.label}
                         </span>
@@ -494,6 +496,7 @@ function TailorDraftModal({
                             </p>
                         </div>
                         <div className="tailor-modal-body">
+                            <AiDraftNotice />
                             {draft.unsupported.length > 0 ? (
                                 <div className="tailor-warning">
                                     <p>

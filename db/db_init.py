@@ -36,6 +36,9 @@ _JOB_COLUMNS = {
     # (services/match_profile_service.py), samt Version des Profil-Prompts.
     "match_profile": "TEXT",
     "match_profile_version": "INT",
+    # Text von der KI erzeugt (KI-Kennzeichnung nach Art. 50 KI-Verordnung):
+    # Anzeige "Mit KI erstellt" und Vermerk in den PDF-Metadaten.
+    "ai_generated": "BOOLEAN NOT NULL DEFAULT FALSE",
 }
 
 _USER_COLUMNS = {
@@ -58,6 +61,9 @@ _RESUME_COLUMNS = {
     # Zeitpunkt des "Löschens" (deleted=true); nach DELETED_RETENTION_DAYS
     # entfernt services/retention.py die Zeile samt Datei endgültig.
     "deleted_at": "TIMESTAMP",
+    # Text von der KI erzeugt (KI-Kennzeichnung nach Art. 50 KI-Verordnung):
+    # Anzeige "Mit KI erstellt" und Vermerk in den PDF-Metadaten.
+    "ai_generated": "BOOLEAN NOT NULL DEFAULT FALSE",
 }
 
 
@@ -265,6 +271,10 @@ def init_db():
             for column, definition in _JOB_COLUMNS.items():
                 if column not in existing_job_columns:
                     cur.execute(f"ALTER TABLE jobs ADD COLUMN {column} {definition}")
+            if "ai_generated" not in existing_job_columns:
+                # Bestand: Stellen mit Dokument stammen aus "Mit KI erstellen"
+                # oder aus dem Upload, dessen Beschreibung die KI zusammenfasst.
+                cur.execute("UPDATE jobs SET ai_generated = TRUE WHERE document_link IS NOT NULL")
             _init_profile_version(cur, "jobs", existing_job_columns)
             _migrate_embedding_to_vector(cur, "jobs")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_jobs_embedding_hnsw ON jobs USING hnsw (embedding vector_cosine_ops)")
@@ -289,6 +299,11 @@ def init_db():
             for column, definition in _RESUME_COLUMNS.items():
                 if column not in existing_resume_columns:
                     cur.execute(f"ALTER TABLE resumes ADD COLUMN {column} {definition}")
+            if "ai_generated" not in existing_resume_columns:
+                # Bestand: Hochgeladene Lebensläufe speichern den ausgelesenen
+                # Klartext, KI-erstellte und zugeschnittene dagegen HTML.
+                cur.execute("UPDATE resumes SET ai_generated = TRUE "
+                            "WHERE target_job_id IS NOT NULL OR ltrim(content) LIKE '<%'")
             _init_profile_version(cur, "resumes", existing_resume_columns)
             _migrate_embedding_to_vector(cur, "resumes")
             cur.execute("CREATE INDEX IF NOT EXISTS idx_resumes_embedding_hnsw ON resumes USING hnsw (embedding vector_cosine_ops)")

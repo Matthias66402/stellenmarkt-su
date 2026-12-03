@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { apiDelete, apiGet, apiPost } from '../api/client'
 import { getFingerprint } from '../api/fingerprint'
 import LoginForm from '../components/LoginForm'
+import { AiDraftNotice } from '../components/AiBadge'
 
 function formatDuration(seconds) {
     const h = Math.floor(seconds / 3600)
@@ -221,6 +222,11 @@ export default function HomePage() {
                             </button>
                         </div>
                     </form>
+                    <AiDraftNotice>
+                        Du chattest mit einer KI. Antworten können fehlerhaft
+                        sein - bitte prüfe wichtige Angaben in der Stelle bzw.
+                        im Profil selbst.
+                    </AiDraftNotice>
                     <div className="answer-wrap">
                         <p id="answer">{renderAnswer(answer)}</p>
                         <div
