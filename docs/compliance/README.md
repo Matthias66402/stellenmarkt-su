@@ -12,10 +12,10 @@ Datenschutzbeauftragte. Angaben, die nur der Betreiber kennt
 | [ki-risikoeinstufung.md](ki-risikoeinstufung.md) | KI-VO Art. 5, 6, Anhang III; Rollen Anbieter/Betreiber | Entwurf 03.12.2026 |
 | [dsfa.md](dsfa.md) | DSGVO Art. 35 | Entwurf 03.12.2026, Version 1 |
 | [endgeraetezugriff-tdddg.md](endgeraetezugriff-tdddg.md) | § 25 TDDDG | 03.12.2026 |
-| verarbeitungsverzeichnis.md | DSGVO Art. 30 | geplant |
-| toms.md | DSGVO Art. 32 | geplant |
-| loeschkonzept.md | DSGVO Art. 5 Abs. 1 e, 17 | geplant |
-| auftragsverarbeiter.md | DSGVO Art. 28, 44 ff. | geplant |
+| [verarbeitungsverzeichnis.md](verarbeitungsverzeichnis.md) | DSGVO Art. 30 | Entwurf 03.12.2026 |
+| [toms.md](toms.md) | DSGVO Art. 32 | Entwurf 03.12.2026 |
+| [loeschkonzept.md](loeschkonzept.md) | DSGVO Art. 5 Abs. 1 e, 17 | Entwurf 03.12.2026 |
+| [auftragsverarbeiter.md](auftragsverarbeiter.md) | DSGVO Art. 28, 44 ff. | Entwurf 03.12.2026 |
 | datenschutzerklaerung.md, impressum.md | DSGVO Art. 13, DDG § 5 | geplant (Seiten bestehen schon) |
 | risikomanagement.md | KI-VO Art. 9 | geplant |
 | daten-governance.md | KI-VO Art. 10 | geplant |
