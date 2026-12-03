@@ -291,7 +291,12 @@ export function PrivacyPage() {
                     sieht nur die Administration; wir bewahren sie{' '}
                     {legal?.ai_log_retention_days ?? 183} Tage auf, auch über eine
                     Kontolöschung hinaus (Art. 6 Abs. 1 lit. c DSGVO). Welche Einträge dich
-                    betreffen, steht in deinem Datenexport.
+                    betreffen, steht in deinem Datenexport. Unter „Meine Lebensläufe“ zeigt
+                    dir „Wer hat dich gesehen?“ laufend, welcher Stellenanbieter (oder die
+                    Administration) dich für welche Stelle vorgeschlagen bekam, deine
+                    Passung angesehen oder dein Profil bzw. deinen Lebenslauf geöffnet hat –
+                    jeweils mit der Begründung und der Möglichkeit, eine menschliche Prüfung
+                    zu verlangen (Art. 86 KI-Verordnung).
                 </p>
                 <p>
                     Hältst du eine Einschätzung für falsch, kannst du unter „Warum passt

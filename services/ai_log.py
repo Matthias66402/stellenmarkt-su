@@ -72,3 +72,62 @@ def log_access(action, subject_user_id, resume_id=None, job_id=None):
         db.add_access(action=action, subject_user_id=subject_user_id, resume_id=resume_id, job_id=job_id, **actor)
     except Exception:  # noqa: BLE001
         _logger.exception("Zugriffsprotokoll (%s) konnte nicht geschrieben werden.", action)
+
+
+# Ausgaben, die eine Person gegenüber Stellenanbietern bzw. der Administration
+# zeigen (für die Übersicht der Person, KI-Verordnung Art. 86).
+_SHOWN_FUNCTIONS = {
+    "matching_resumes": "suggested",    # Kandidatenliste einer Stelle
+    "match_score": "score_viewed",      # Einzelwert auf der Kandidatenseite
+    "search_resumes": "search",         # Personensuche im Assistenten
+    "match_explanation": "explained",   # Begründung abgerufen
+}
+_ACCESS_KINDS = {"profile_view": "profile_view", "resume_file": "resume_file"}
+
+
+def visibility_report(user_id, limit=100):
+    """Wer hat die Person gesehen? Aus Zugriffs- und KI-Protokoll, nur
+    Stellenanbieter und Administration (eigene Aufrufe nicht), neueste zuerst.
+    Je Ereignis: kind, at, by ("customer"/"admin"), company, job_id,
+    job_position, resume_id, score. Gleiche Ereignisse (Art, Firma, Stelle)
+    am selben Tag werden zusammengefasst (count)."""
+    logs = db.logs_about_user(user_id)
+    events = []
+    for row in logs["accesses"]:
+        if row["actor_role"] not in ("customer", "admin"):
+            continue
+        events.append({"kind": _ACCESS_KINDS.get(row["action"], row["action"]), "at": row["created_at"],
+                       "by": row["actor_role"], "customer_id": row.get("actor_customer_id"),
+                       "job_id": row.get("job_id"), "resume_id": row.get("resume_id"), "score": None})
+    for row in logs["ai_decisions"]:
+        kind = _SHOWN_FUNCTIONS.get(row["function"])
+        if not kind or row.get("actor_role") not in ("customer", "admin") or row.get("actor_user_id") == user_id:
+            continue
+        own = next((r for r in row["results"] if r.get("user_id") == user_id), None)
+        if own is None:
+            continue
+        events.append({"kind": kind, "at": row["created_at"], "by": row["actor_role"],
+                       "customer_id": row.get("actor_customer_id"), "job_id": row.get("job_id"),
+                       "resume_id": own.get("resume_id"), "score": own.get("score")})
+    events.sort(key=lambda e: e["at"], reverse=True)
+
+    merged, seen = [], {}
+    for event in events:
+        key = (event["kind"], event["by"], event["customer_id"], event["job_id"], event["at"].date())
+        if key in seen:
+            seen[key]["count"] += 1
+            continue
+        event["count"] = 1
+        seen[key] = event
+        merged.append(event)
+    merged = merged[:limit]
+
+    jobs, customers = db.names_for({e["job_id"] for e in merged if e["job_id"]},
+                                   {e["customer_id"] for e in merged if e["customer_id"]})
+    for event in merged:
+        position, job_company = jobs.get(event["job_id"], (None, None))
+        event["job_position"] = position
+        # Firma der zugreifenden Person; ohne Zuordnung die Firma der Stelle.
+        event["company"] = customers.get(event.pop("customer_id")) or (job_company if event["by"] == "customer" else None)
+        event["at"] = event["at"].isoformat()
+    return merged

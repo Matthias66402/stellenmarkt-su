@@ -9,6 +9,7 @@ import MatchExplanation from '../components/MatchExplanation'
 import VisibilityConsent from '../components/VisibilityConsent'
 import MatchDisclaimer from '../components/MatchDisclaimer'
 import MyReviewRequests from '../components/MyReviewRequests'
+import SeenBy from '../components/SeenBy'
 
 export default function MyResumesPage() {
     const confirm = useConfirm()
@@ -449,6 +450,7 @@ export default function MyResumesPage() {
                         </section>
                     )}
                     <MyReviewRequests />
+                    <SeenBy />
                 </aside>
             </div>
         </div>

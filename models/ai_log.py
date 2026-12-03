@@ -97,6 +97,27 @@ def logs_about_user(user_id):
     return {"ai_decisions": decisions, "accesses": accesses}
 
 
+def names_for(job_ids, customer_ids):
+    """Stellentitel (auch gelöschter Stellen) und Firmennamen für die
+    Anzeige der Protokolle bei Betroffenen: ({job_id: (titel, firma)},
+    {customer_id: firma})."""
+    from models.customer import Customer
+    from models.job import Job
+
+    with get_session() as session:
+        jobs = {}
+        if job_ids:
+            rows = session.execute(select(Job.id, Job.position, Customer.company_name)
+                                   .join(Customer, Customer.id == Job.customer_id)
+                                   .where(Job.id.in_(job_ids))).all()
+            jobs = {job_id: (position, company) for job_id, position, company in rows}
+        customers = {}
+        if customer_ids:
+            customers = dict(session.execute(select(Customer.id, Customer.company_name)
+                                             .where(Customer.id.in_(customer_ids))).all())
+        return jobs, customers
+
+
 def purge_ai_logs(keep):
     """Einträge älter als keep (timedelta) löschen; gibt (KI, Zugriffe) zurück."""
     with get_session() as session:

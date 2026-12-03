@@ -236,6 +236,28 @@ def _matching_job(job_id, user_id, resumes):
     }
 
 
+@users_api.route("/me/seen-by", methods=["GET"])
+def my_seen_by():
+    """Wer hat mich gesehen? Zugriffe von Stellenanbietern und Administration
+    auf Profil und Lebenslauf sowie Matching-Ausgaben, in denen die Person
+    vorkam (KI-Verordnung Art. 86, aus den Protokollen von Schritt 3). Nur
+    Rolle 'user', nur für sich selbst.
+    ---
+    tags:
+      - Users
+    security:
+      - sessionAuth: []
+    responses:
+      200:
+        description: "events: kind (suggested, score_viewed, search, explained, profile_view, resume_file), at, by (customer/admin), company, job_id, job_position, resume_id, score, count; retention_days."
+      403:
+        description: Nur für angemeldete Bewerber:innen.
+    """
+    if session.get("user_role") != "user" or not session.get("user_id"):
+        return jsonify(error="Nicht berechtigt."), 403
+    return jsonify(events=ai_log.visibility_report(session["user_id"]), retention_days=ai_log.retention().days)
+
+
 @users_api.route("/me/visibility", methods=["PUT"])
 def update_my_visibility():
     """Einwilligung, für Stellenanbieter sichtbar zu sein, erteilen oder
