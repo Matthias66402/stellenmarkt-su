@@ -31,7 +31,8 @@ def _backfill(openai_client, table, kind, columns, to_text, recompute_all):
                      " OR match_profile_version IS DISTINCT FROM %s")
             params = (PROFILE_VERSION,)
         with conn.cursor() as cur:
-            cur.execute(f"SELECT id, {columns} FROM {table}{where} ORDER BY id", params)
+            # table/columns/where stehen fest im Skript (unten), Werte gehen als Parameter.
+            cur.execute(f"SELECT id, {columns} FROM {table}{where} ORDER BY id", params)  # nosec B608
             rows = cur.fetchall()
         print(f"{table}: {len(rows)} Eintrag/Einträge zu berechnen (Profil-Version {PROFILE_VERSION}).")
         for row in rows:
@@ -40,7 +41,7 @@ def _backfill(openai_client, table, kind, columns, to_text, recompute_all):
                 print(f"  {table} {row['id']}: fehlgeschlagen, übersprungen.")
                 continue
             with conn.cursor() as cur:
-                cur.execute(f"UPDATE {table} SET match_profile = %s, match_profile_version = %s, "
+                cur.execute(f"UPDATE {table} SET match_profile = %s, match_profile_version = %s, "  # nosec B608
                             f"embedding = %s::vector WHERE id = %s",
                             (fields["match_profile"], fields["match_profile_version"],
                              to_vector_literal(fields["embedding"]), row["id"]))

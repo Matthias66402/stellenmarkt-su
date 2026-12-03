@@ -103,7 +103,8 @@ def _init_profile_version(cur, table, existing_columns):
     services/match_profile_service.py zum Zeitpunkt der Einführung) - so
     rechnet backfill_embeddings.py sie nicht unnötig neu."""
     if "match_profile_version" not in existing_columns:
-        cur.execute(f"UPDATE {table} SET match_profile_version = 2 WHERE match_profile IS NOT NULL")
+        # nosec: table kommt nur aus dem Code ("jobs"/"resumes"), nie aus Eingaben
+        cur.execute(f"UPDATE {table} SET match_profile_version = 2 WHERE match_profile IS NOT NULL")  # nosec B608
 
 
 def _load_zip_geo(cur):
@@ -350,7 +351,8 @@ def init_db():
             cur.execute("ALTER TABLE cover_letters ALTER COLUMN resume_id DROP NOT NULL")
             # Schon vor Einführung der Frist ausgeblendete Einträge: Frist läuft ab jetzt.
             for table in ("resumes", "cover_letters"):
-                cur.execute(f"UPDATE {table} SET deleted_at = CURRENT_TIMESTAMP WHERE deleted AND deleted_at IS NULL")
+                cur.execute(f"UPDATE {table} SET deleted_at = CURRENT_TIMESTAMP "  # nosec B608 - feste Tabellennamen
+                            "WHERE deleted AND deleted_at IS NULL")
 
             # Letzte Aktivität je Nutzer (services/retention.py, Löschung
             # inaktiver Konten) - eigene Tabelle, damit users.updated_at nicht

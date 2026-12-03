@@ -1,0 +1,68 @@
+# Sicherheitsprüfungen (Phase 3, Schritt 3): bekannte Lücken in Abhängigkeiten
+# (pip-audit, npm audit) und typische Fehler im Python-Code (Bandit).
+# Läuft bei Push/PR auf main, wöchentlich (neue Advisories zu unveränderten
+# Abhängigkeiten) und von Hand. Updates schlägt Dependabot vor (.github/dependabot.yml).
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * 1"   # montags 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pip-audit:
+    name: Python-Abhängigkeiten (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: pip-audit installieren
+        run: pip install pip-audit
+      # Prüft die in requirements.txt festgelegten Versionen gegen die
+      # PyPI-/OSV-Advisory-Datenbank; jede bekannte Lücke lässt den Job scheitern.
+      - name: requirements.txt prüfen
+        run: pip-audit -r requirements.txt --progress-spinner off
+
+  npm-audit:
+    name: Frontend-Abhängigkeiten (npm audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "20"
+      # Liest nur package-lock.json; ab Schweregrad "high" scheitert der Job.
+      # Bekannt und toleriert (low): quill 2.0.3, XSS über den HTML-Export -
+      # angezeigtes HTML läuft durch safeHtml.js (DOMPurify).
+      - name: package-lock.json prüfen
+        run: npm audit --audit-level=high
+
+  bandit:
+    name: Python-Code (Bandit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Bandit installieren
+        run: pip install bandit
+      # -ll: ab Schweregrad "medium". Begründete Ausnahmen stehen als
+      # "# nosec <ID> - Grund" im Code.
+      - name: Code prüfen
+        run: >-
+          bandit -ll -r app.py embeddings.py document_extraction.py backfill_embeddings.py
+          eval_matching.py api db models services
