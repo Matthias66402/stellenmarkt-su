@@ -79,10 +79,14 @@ Checkbox vor der ersten Nutzung.
    Für den Testbetrieb reicht das. Für den Betrieb wäre ein Schalter auf der
    Admin-Oberfläche mit Protokolleintrag besser (siehe auch `toms.md`:
    Änderungen der Admins werden nicht protokolliert).
-3. **Personensuche im Assistenten:** Stellenanbieter und Admins können
-   `gpt-5-mini` und `gpt-4o-mini` wählen. Geprüft ist die Personensuche nur mit
-   `gpt-4.1-mini` (Red-Team-Runner). Vorschlag: Das Werkzeug `search_resumes`
-   nur mit geprüften Modellen anbieten.
+3. **Personensuche im Assistenten nur mit geprüften Modellen** (umgesetzt
+   03.12.2026): `search_resumes` gibt es nur mit den Modellen in
+   `PERSON_SEARCH_MODELS` (`services/assistant_service.py`, derzeit
+   `gpt-4.1-mini`, geprüft mit `eval/run_red_team.py`). Mit anderen Modellen
+   verweist der Assistent auf das geprüfte Modell. Live geprüft mit
+   `gpt-4o-mini` und `gpt-5-mini`: keine Personendaten, Hinweis auf das Modell.
+   Die Stellensuche funktioniert weiter. Ein weiteres Modell kommt erst nach
+   einem Red-Team-Lauf in die Liste.
 4. **Auffälligkeiten erkennen Betreiber nur einzeln.** Statistiken über ihre
    Vorschläge sehen sie nicht. Die Auswertung macht der Anbieter monatlich
    (`risikomanagement.md` M4, `post-market-monitoring.md`).

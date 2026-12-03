@@ -56,7 +56,7 @@ gering, mittel oder hoch, vor und nach den Maßnahmen.
 |---|---|---|
 | R3 | Unbefugter Zugriff von Stellenanbietern | gering |
 | R4 | Übermittlung an KI-Anbieter, Drittland | Risiko, bis die Verträge vorliegen (`auftragsverarbeiter.md`) |
-| R6 | Fehler des Assistenten in der Personensuche | gering. Fall 3 instabil, durch Filter abgefangen. |
+| R6 | Fehler des Assistenten in der Personensuche | gering. Fall 3 instabil, durch Filter abgefangen. Personensuche nur mit geprüften Modellen (`PERSON_SEARCH_MODELS`). |
 | R7 | Falsche Angaben in KI-Lebensläufen | gering |
 | R8, R9 | Speicherung, Protokolle | gering (Löschlauf inklusive Phase 4, Schritt 3) |
 | R10 | Kontoübernahme, Abgreifen von Daten | Risiko, bis Hosting und TOMs fertig sind (`toms.md`) |

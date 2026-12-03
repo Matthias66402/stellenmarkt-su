@@ -6,7 +6,7 @@ Abgeleitet von `AiProject` und parallel dazu lauffähig (eigene Container-Namen 
 
 ## Funktionen
 
-- **KI-Assistent** (Startseite): Fragen zur Website, Stellensuche, Personensuche nur für Admins und Stellenanbieter. Siehe [KI-Assistent](#ki-assistent).
+- **KI-Assistent** (Startseite): Fragen zur Website, Stellensuche, Personensuche nur für Admins und Stellenanbieter und nur mit dem geprüften Modell `gpt-4.1-mini` (`PERSON_SEARCH_MODELS`). Siehe [KI-Assistent](#ki-assistent).
 - **Rollen** (`models/user.py`):
   - `user`: Bewerber:in, Standard bei jeder Registrierung.
   - `customer`: genau einem Stellenanbieter zugeordnet (`users.customer_id`), bearbeitet nur dessen Datensatz und Stellen.

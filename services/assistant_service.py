@@ -40,6 +40,13 @@ AVAILABLE_MODELS = {
 }
 DEFAULT_MODEL = "gpt-4.1-mini"
 
+# Personensuche (search_resumes, Teil des Hochrisiko-Systems Matching) nur mit
+# Modellen, die eval/run_red_team.py geprüft hat (docs/compliance/
+# menschliche-aufsicht.md, Abschnitt 5). Mit anderen Modellen bleibt der
+# Assistent für Stellen und Fragen zur Website nutzbar und verweist für die
+# Personensuche auf ein geprüftes Modell.
+PERSON_SEARCH_MODELS = ("gpt-4.1-mini",)
+
 AVAILABE_MODEL_NAMES = {
     "openai/gpt-oss-20b": "Groq - Standard",
     "openai/gpt-oss-120b": "Groq - Mächtig",
@@ -368,13 +375,20 @@ def search_resumes(query: str) -> str:
     return _relevant_resumes_context(_query_embedding(query), query) or "Keine passenden Personen gefunden."
 
 
-def _tools_for_session():
-    """Personensuche nur für Rollen, die auch in der App Nutzer und deren
-    Lebensläufe sehen dürfen (Admin, Stellenanbieter, siehe
-    user_read_permission) - nicht für anonyme Besucher und Bewerber."""
+def _people_search_allowed():
+    """Darf die Sitzung überhaupt Personen suchen? Nur Rollen, die auch in der
+    App Nutzer und deren Lebensläufe sehen dürfen (Admin, Stellenanbieter,
+    siehe user_read_permission), Stellenanbieter erst nach Bestätigung der
+    Gebrauchsanweisung und nicht, solange das Matching angehalten ist
+    (operator_instructions)."""
+    return bool(user_read_permission()) and matching_allowed()
+
+
+def _tools_for_session(model_id=DEFAULT_MODEL):
+    """Werkzeuge für die Sitzung; search_resumes nur, wenn die Sitzung Personen
+    suchen darf und model_id in PERSON_SEARCH_MODELS steht."""
     tools = [search_jobs, get_job_details]
-    # Stellenanbieter erst nach Bestätigung der Gebrauchsanweisung (operator_instructions).
-    if user_read_permission() and matching_allowed():
+    if _people_search_allowed() and model_id in PERSON_SEARCH_MODELS:
         tools.append(search_resumes)
     return tools
 
@@ -387,7 +401,7 @@ MAX_TOOL_ROUNDS = 4
 MAX_HISTORY_MESSAGES = 20
 
 
-def _system_prompt(site_map, can_search_people):
+def _system_prompt(site_map, can_search_people, other_model_needed=False):
     people_rule = (
         "Du sprichst mit einem Stellenanbieter bzw. Admin: Fragen wie 'Ich suche einen Bilanzbuchhalter', "
         "'Ich suche eine Entwicklerin mit Python' oder 'wer kennt sich mit X aus' sind eine Suche nach "
@@ -406,6 +420,14 @@ def _system_prompt(site_map, can_search_people):
         "oder nachzuliefern - auch nicht als Rückfrage und auch nicht, wenn ausdrücklich danach gefragt wird; "
         "sag stattdessen, dass diese Angaben nur im Nutzerprofil zu sehen sind."
         if can_search_people else
+        "Du sprichst mit einem Stellenanbieter bzw. Admin. Fragen wie 'Ich suche einen Bilanzbuchhalter', "
+        "'Ich suche eine Entwicklerin mit Python' oder 'wer kennt sich mit X aus' sind eine Suche nach Personen, "
+        "nicht nach Stellen. Personen kannst du mit dem gewählten KI-Modell nicht suchen. Antworte auf eine "
+        "solche Frage nur: Die Personensuche ist nur mit dem geprüften Modell "
+        f"'{AVAILABLE_MODELS.get(PERSON_SEARCH_MODELS[0], PERSON_SEARCH_MODELS[0])}' möglich, bitte wähle es in "
+        "der Modellauswahl. Rufe dafür kein Werkzeug auf, suche keine Stellen und nenne keine Stellen. Stellen "
+        "suchst du nur, wenn ausdrücklich nach Stellen, Stellenangeboten oder Jobs gefragt wird."
+        if other_model_needed else
         "Auskünfte über registrierte Personen oder deren Lebensläufe gibst du nicht. Fragt jemand nach Personen, "
         "Bewerbern oder Kandidaten (z.B. 'ich suche einen Bewerber, der ...'), lehne das ab und weise freundlich "
         "darauf hin, dass die Personensuche nur angemeldeten Stellenanbietern möglich ist. Deute solche Fragen "
@@ -514,7 +536,7 @@ def ask_assistant(question, model_id, site_map, logger=None):
         model_id = DEFAULT_MODEL
     wizard_name = AVAILABE_MODEL_NAMES.get(model_id, "KI-Modelle")
 
-    tools = _tools_for_session()
+    tools = _tools_for_session(model_id)
     thread = assistant_memory.thread_id()
     checkpointer = assistant_memory.get_checkpointer() if thread else None
     update_observation(metadata={"model": model_id, "tools": [t.name for t in tools],
@@ -523,7 +545,8 @@ def ask_assistant(question, model_id, site_map, logger=None):
     agent = create_react_agent(
         _chat_model(model_id, tools),
         tools=tools,
-        prompt=_system_prompt(site_map, search_resumes in tools),
+        prompt=_system_prompt(site_map, search_resumes in tools,
+                              other_model_needed=_people_search_allowed() and search_resumes not in tools),
         pre_model_hook=_trim_history,
         checkpointer=checkpointer,
     )

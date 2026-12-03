@@ -67,6 +67,18 @@ class MatchingAllowedTest(_AppCase):
             session["instructions_ack_version"] = V
             self.assertIn(assistant_service.search_resumes, assistant_service._tools_for_session())
 
+    def test_person_search_only_with_validated_models(self):
+        # menschliche-aufsicht.md Abschnitt 5: geprüft ist nur PERSON_SEARCH_MODELS
+        with self.app.test_request_context():
+            session.update(user_id=5, user_role="customer", user_customer_id=2, instructions_ack_version=V)
+            for model in assistant_service.PERSON_SEARCH_MODELS:
+                self.assertIn(assistant_service.search_resumes, assistant_service._tools_for_session(model))
+            for model in ("gpt-5-mini", "gpt-4o-mini", "openai/gpt-oss-20b"):
+                self.assertNotIn(assistant_service.search_resumes, assistant_service._tools_for_session(model))
+        prompt = assistant_service._system_prompt("/ Start", False, other_model_needed=True)
+        self.assertIn("gpt-4.1-mini", prompt)
+        self.assertNotIn("search_resumes", prompt)
+
     def test_session_takes_value_from_db(self):
         user = {"id": 5, "role": "customer", "customer_id": 2, "short_name": "k", "password_hash": "h",
                 "instructions_ack_version": V}

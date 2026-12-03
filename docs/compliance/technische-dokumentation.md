@@ -128,6 +128,7 @@ Die Einzelheiten beschreibt `menschliche-aufsicht.md`. Eingebaut sind:
 - Antrag auf menschliche Prüfung mit Bearbeitung durch die Administration (`/reviews`)
 - „Wer hat dich gesehen?“
 - Anhalten des Matchings mit `MATCHING_PAUSED=1` (Art. 14 Abs. 4 e)
+- Personensuche im Assistenten nur mit geprüften Modellen (`PERSON_SEARCH_MODELS`)
 
 ### 2f. Vorab festgelegte Änderungen
 
