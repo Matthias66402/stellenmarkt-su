@@ -55,3 +55,16 @@ def customer_management_permission(customer_id):
     if role == "admin":
         return True
     return role == "customer" and session.get("user_customer_id") == customer_id
+
+
+def visible_resume_for_file(filename):
+    """Lebenslauf-Version zu einer Datei unter data/resumes, wenn ihre Person
+    für den eingeloggten Nutzer sichtbar ist (candidate_visible), sonst None.
+    Admins sehen auch ausgeblendete Versionen. Grundlage der Route
+    /tools/resume/<filename> - die Dateinamen sind erratbar (Zeitstempel)."""
+    role = session.get("user_role")
+    if role not in ("admin", "customer"):
+        return None
+    resume = db.get_resume_by_file(filename, include_deleted=(role == "admin"))
+    owner = db.get_user(resume["user_id"]) if resume else None
+    return resume if owner and candidate_visible(owner) else None

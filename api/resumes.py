@@ -7,7 +7,7 @@ from openai import APIStatusError as OpenAIAPIStatusError
 
 import db
 from document_extraction import ALLOWED_DOCUMENT_UPLOAD_EXTENSIONS
-from services import cover_letter_service, resume_service, resume_tailoring_service
+from services import ai_log, cover_letter_service, resume_service, resume_tailoring_service
 from services.ai_clients import openai_client
 from services.assistant_service import DEFAULT_MODEL
 from services.pdf_service import html_to_pdf_bytes
@@ -116,6 +116,8 @@ def get_resume(resume_id):
         matching_jobs = db.find_matching_jobs(resume["embedding"], top_k=5)
     else:
         matching_jobs = []
+    if matching_jobs:
+        ai_log.log_decision("matching_jobs", ai_log.job_results(matching_jobs), resume_id=resume["id"])
     return jsonify(resume=_serialize_resume(resume), matching_jobs=matching_jobs)
 
 

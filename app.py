@@ -11,11 +11,11 @@ import os
 
 import db
 from document_extraction import extract_document_text, ALLOWED_DOCUMENT_UPLOAD_EXTENSIONS
-from services import resume_service, joboffer_service, retention
+from services import ai_log, resume_service, joboffer_service, retention
 from services.ai_clients import openai_client
 from services.pii_masking import install_log_masking
 from services.assistant_service import DEFAULT_MODEL
-from services.permissions import job_management_permission
+from services.permissions import job_management_permission, visible_resume_for_file
 from services.auth_service import refresh_session_user
 from api.auth import auth_api
 from api.jobs import jobs_api
@@ -25,6 +25,7 @@ from api.users import users_api
 from api.tools import tools_api
 from api.legal import legal_api, legal_info
 from api.review_requests import review_requests_api
+from api.ai_logs import ai_logs_api
 from api.resumes import resumes_api
 
 load_dotenv()
@@ -151,6 +152,7 @@ app.register_blueprint(tools_api)
 app.register_blueprint(resumes_api)
 app.register_blueprint(legal_api)
 app.register_blueprint(review_requests_api)
+app.register_blueprint(ai_logs_api)
 
 # Im Betrieb ohne vollständige Betreiberangaben (Impressum/Datenschutzerklärung) warnen.
 if not _dev_mode and legal_info()["missing"]:
@@ -209,8 +211,19 @@ JOBOFFER_DIR = joboffer_service.JOBOFFER_DIR
 
 @app.route('/tools/resume/<path:filename>')
 def view_resume(filename):
+    """Lebenslauf-Datei einer anderen Person (Admins, Stellenanbieter). Die
+    Datei muss zu einer Lebenslauf-Version gehören, deren Person für den
+    Aufrufer sichtbar ist (candidate_visible: Stellenanbieter nur mit
+    Einwilligung der Person) - sonst ließen sich Dateien über die erratbaren
+    Zeitstempel-Namen abrufen. Jeder Abruf landet im Zugriffsprotokoll."""
     if session.get("user_role") not in ("admin", "customer"):
         return jsonify(error="Nicht berechtigt."), 403
+    filename = os.path.basename(filename)
+    resume = visible_resume_for_file(filename)
+    if not resume:
+        return jsonify(error="Nicht gefunden."), 404
+    ai_log.log_access("resume_file", resume["user_id"], resume_id=resume["id"],
+                      job_id=request.args.get("job_id", type=int))
     return send_from_directory(RESUME_DIR, filename)
 
 

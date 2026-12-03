@@ -19,6 +19,7 @@ import CustomersPage from './pages/CustomersPage.jsx'
 import CustomerEditPage from './pages/CustomerEditPage.jsx'
 import UsersPage from './pages/UsersPage.jsx'
 import ReviewsPage from './pages/ReviewsPage.jsx'
+import AiLogsPage from './pages/AiLogsPage.jsx'
 import UserEditPage from './pages/UserEditPage.jsx'
 import ToolResumePage from './pages/ToolResumePage.jsx'
 import ToolJobofferPage from './pages/ToolJobofferPage.jsx'
@@ -42,6 +43,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                     />
                     <Route path="users" element={<UsersPage />} />
                     <Route path="reviews" element={<ReviewsPage />} />
+                    <Route path="ai-logs" element={<AiLogsPage />} />
                     <Route
                         path="users/:userId/edit"
                         element={<UserEditPage />}

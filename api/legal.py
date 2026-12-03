@@ -42,7 +42,15 @@ def get_legal():
 
     return jsonify({**legal_info(), "retention": settings(), "ai": ai_settings(),
                     # Ablauf der Login-Sitzung ohne Aktivität (app.py), für den Cookie-Abschnitt.
-                    "session_lifetime_hours": int(os.environ.get("SESSION_LIFETIME_HOURS", "8"))})
+                    "session_lifetime_hours": int(os.environ.get("SESSION_LIFETIME_HOURS", "8")),
+                    # Aufbewahrung der KI-/Zugriffsprotokolle (services/ai_log.py)
+                    "ai_log_retention_days": _ai_log_retention_days()})
+
+
+def _ai_log_retention_days():
+    from services.ai_log import retention  # erst hier: zieht db nach
+
+    return retention().days
 
 
 def ai_settings():

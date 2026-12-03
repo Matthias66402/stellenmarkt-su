@@ -52,13 +52,32 @@ def _app():
     return app
 
 
+# Protokolle (Phase 2, Schritt 3): ein Zugriff durch einen Stellenanbieter,
+# eine Kandidatenliste mit dieser und einer anderen Person, eine Liste nur
+# mit anderen Personen (gehört nicht in den Export).
+LOGS = {
+    "accesses": [{"created_at": datetime.datetime(2026, 12, 3, 9, 0), "action": "profile_view",
+                  "actor_user_id": 5, "actor_role": "customer", "actor_customer_id": 2,
+                  "subject_user_id": 7, "resume_id": None, "job_id": 3}],
+    "ai_decisions": [
+        {"created_at": datetime.datetime(2026, 12, 3, 9, 1), "function": "matching_resumes",
+         "actor_user_id": 5, "actor_role": "customer", "actor_customer_id": 2, "job_id": 3, "resume_id": None,
+         "results": [{"resume_id": 1, "user_id": 7, "score": 0.8}, {"resume_id": 9, "user_id": 8, "score": 0.79}],
+         "profile_version": 2, "model": "text-embedding-3-small"},
+        {"created_at": datetime.datetime(2026, 12, 3, 9, 2), "function": "matching_resumes",
+         "actor_user_id": 5, "actor_role": "customer", "actor_customer_id": 2, "job_id": 4, "resume_id": None,
+         "results": [{"resume_id": 9, "user_id": 8, "score": 0.9}], "profile_version": 2, "model": "x"},
+    ],
+}
+
+
 class ExportServiceTest(unittest.TestCase):
     def _export(self, tmp, history=None):
         with mock.patch.object(account, "RESUME_DIR", tmp), \
                 mock.patch.object(account.db, "export_user_rows", return_value=_rows()), \
                 mock.patch.object(account.db, "login_failure_times",
                                   return_value=[datetime.datetime(2026, 12, 2, 8, 0)]) as failures, \
-                mock.patch.object(account, "_assistant_history", return_value=history):
+                mock.patch.object(account, "_assistant_history", return_value=history),                 mock.patch.object(account.db, "logs_about_user", return_value=LOGS),                 mock.patch.object(account.db, "get_customer", return_value={"company_name": "Kohl GmbH"}):
             data = account.export_account(7)
         failures.assert_called_once()
         self.assertEqual(failures.call_args.args[:2], ("account", account.login_guard.account_key(USER["email"])))
@@ -94,6 +113,12 @@ class ExportServiceTest(unittest.TestCase):
         self.assertEqual(data["fehlgeschlagene_anmeldungen"], ["2026-12-02T08:00:00"])
         self.assertEqual(data["assistent_verlauf"], [{"geraet": "dev", "nachrichten": []}])
         self.assertIn("Art. 15", archive.read("LIESMICH.txt").decode("utf-8"))
+        logs = data["protokolle"]
+        self.assertEqual(logs["zugriffe_auf_dein_profil"][0]["von"], "customer (Kohl GmbH)")
+        self.assertNotIn("actor_user_id", logs["zugriffe_auf_dein_profil"][0])
+        # Nur der eigene Eintrag der Liste, keine anderen Personen (Art. 15 Abs. 4)
+        self.assertEqual([d["ergebnis"] for d in logs["ki_ausgaben"]],
+                         [[{"resume_id": 1, "user_id": 7, "score": 0.8}]])
 
     def test_unknown_user(self):
         with mock.patch.object(account.db, "export_user_rows", return_value=None):

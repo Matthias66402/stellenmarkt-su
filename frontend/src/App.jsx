@@ -123,6 +123,17 @@ export default function App() {
                             Prüfanfragen
                         </Link>
                     )}
+                    {user?.role === 'admin' && (
+                        <Link
+                            to="/ai-logs"
+                            className={navClass(
+                                location.pathname.startsWith('/ai-logs'),
+                            )}
+                        >
+                            <i className="fa-solid fa-list-check text-[#76A250]" />{' '}
+                            Protokolle
+                        </Link>
+                    )}
                     {user === undefined && (
                         <span style={{ marginLeft: 'auto' }}>Lade …</span>
                     )}

@@ -426,5 +426,41 @@ def init_db():
                 )
             """)
             cur.execute("CREATE INDEX IF NOT EXISTS review_requests_status_idx ON review_requests (status, created_at)")
+
+            # Protokolle des Matchings (KI-Verordnung Art. 12/19/26), models/ai_log.py.
+            # Nur IDs und Werte, keine Namen/Texte; Aufbewahrung AI_LOG_RETENTION_DAYS.
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS ai_decision_log (
+                    id SERIAL PRIMARY KEY,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    function VARCHAR(40) NOT NULL,
+                    actor_user_id INT,
+                    actor_role VARCHAR(20),
+                    actor_customer_id INT,
+                    job_id INT,
+                    resume_id INT,
+                    results JSONB NOT NULL,
+                    profile_version INT,
+                    model VARCHAR(80),
+                    detail VARCHAR(300)
+                )
+            """)
+            cur.execute("CREATE INDEX IF NOT EXISTS ai_decision_log_created_idx ON ai_decision_log (created_at)")
+            cur.execute("CREATE INDEX IF NOT EXISTS ai_decision_log_results_idx ON ai_decision_log USING gin (results)")
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS access_log (
+                    id SERIAL PRIMARY KEY,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    action VARCHAR(30) NOT NULL,
+                    actor_user_id INT NOT NULL,
+                    actor_role VARCHAR(20) NOT NULL,
+                    actor_customer_id INT,
+                    subject_user_id INT NOT NULL,
+                    resume_id INT,
+                    job_id INT
+                )
+            """)
+            cur.execute("CREATE INDEX IF NOT EXISTS access_log_subject_idx ON access_log (subject_user_id, created_at)")
+            cur.execute("CREATE INDEX IF NOT EXISTS access_log_created_idx ON access_log (created_at)")
     finally:
         conn.close()

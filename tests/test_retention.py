@@ -26,11 +26,13 @@ class RetentionTest(unittest.TestCase):
             mock.patch.object(retention.db, "db_now", return_value="NOW"),
             mock.patch.object(retention.db, "purge_assistant_guard_data", return_value=5),
             mock.patch.object(retention.db, "purge_login_failures", return_value=3),
+            mock.patch.object(retention.db, "purge_ai_logs", return_value=(4, 1)),
             mock.patch.object(retention, "delete_account"),
             mock.patch.object(retention.mailer, "send_mail"),
             mock.patch.object(retention.mailer, "configured", return_value=True),
         ]
         (self.purge, self.files, self.inactive, self.mark, _now, self.guard_purge, self.login_purge,
+         self.ai_log_purge,
          self.delete, self.send,
          self.smtp_ok) = [p.start() for p in patches]
         for p in patches:
@@ -46,10 +48,13 @@ class RetentionTest(unittest.TestCase):
         self.files.assert_called_once_with(["/tools/resume/x.pdf"])
         self.assertEqual(summary, {"resumes_purged": 2, "cover_letters_purged": 1, "files_deleted": 1,
                                    "guard_logs_purged": 5, "login_failures_purged": 3,
+                                   "ai_logs_purged": 4, "access_logs_purged": 1,
                                    "warned": 0, "accounts_deleted": 0})
         # Fristen der Datenschutzerklärung: Missbrauchsschutz 2 Tage, Login-Fehlversuche 1 Tag.
         self.guard_purge.assert_called_once_with("NOW")
         self.login_purge.assert_called_once_with()
+        # KI-Protokolle mindestens 6 Monate (Art. 19/26 KI-Verordnung)
+        self.ai_log_purge.assert_called_once_with(timedelta(days=183))
 
     def test_inactive_accounts_off_by_default(self):
         with mock.patch.dict(os.environ, {}, clear=False):

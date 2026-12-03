@@ -14,6 +14,8 @@ run_retention() erledigt:
    - Ohne SMTP-Konfiguration wird niemand gelöscht, weil ohne Warnung
      niemand gelöscht werden soll; es steht dann eine Warnung im Log.
    Admins sind ausgenommen.
+4. KI-Entscheidungs- und Zugriffsprotokolle (services/ai_log.py) nach
+   AI_LOG_RETENTION_DAYS (Standard und Minimum 183 Tage).
 3. Protokolle des Missbrauchsschutzes (assistant_requests, 2 Tage) und
    Login-Fehlversuche (1 Tag) löschen - auch wenn der Assistent bzw. die
    Anmeldung gerade niemand nutzt (dort wird sonst nur nebenbei aufgeräumt).
@@ -119,6 +121,9 @@ def run_retention(dry_run=False):
         # Assistent bzw. die Anmeldung gerade genutzt wird.
         summary["guard_logs_purged"] = db.purge_assistant_guard_data(db.db_now())
         summary["login_failures_purged"] = db.purge_login_failures()
+        # KI- und Zugriffsprotokolle: AI_LOG_RETENTION_DAYS, mindestens 6 Monate.
+        from services.ai_log import retention as ai_log_retention
+        summary["ai_logs_purged"], summary["access_logs_purged"] = db.purge_ai_logs(ai_log_retention())
     summary.update(_handle_inactive(cfg, dry_run))
     return summary
 

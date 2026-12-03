@@ -2469,3 +2469,12 @@ html.react-app .data-export .subtle-btn {
 .review-item-message { margin: 8px 0; white-space: pre-wrap; }
 .review-item-note { margin: 6px 0 0; font-size: 0.85rem; color: #3f6a22; white-space: pre-wrap; }
 .review-item textarea { width: 100%; font: inherit; font-size: 0.85rem; }
+
+/* KI-Protokolle (Admin, /ai-logs) */
+.log-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.log-filters input { width: 120px; }
+.log-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.log-table th, .log-table td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid #e3e1ea; }
+.log-detail { color: #5b5675; font-size: 0.75rem; }
+.log-results { display: inline; }
+.log-pager { display: flex; gap: 12px; align-items: center; margin-top: 12px; }

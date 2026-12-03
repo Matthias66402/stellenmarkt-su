@@ -3,7 +3,7 @@ from groq import APIStatusError as GroqAPIStatusError
 from openai import APIStatusError as OpenAIAPIStatusError
 
 import db
-from services import match_explanation_service
+from services import ai_log, match_explanation_service
 from services.ai_clients import openai_client
 from services.match_profile_service import PROFILE_VERSION, job_profile_input, profile_and_embed
 from services.permissions import candidate_visible, job_management_permission, own_customer_for_session
@@ -125,6 +125,8 @@ def list_jobs():
         matches = db.user_match_similarities(session["user_id"], [job["id"] for job in jobs_out])
         for job in jobs_out:
             job["my_match"] = matches.get(job["id"])
+        if matches:
+            ai_log.log_decision("matching_jobs", ai_log.job_results(matches), detail="Stellenliste: Passt zu dir")
     # Rolle 'customer': bei den eigenen Stellen die Anzahl passender
     # Stellensuchender (match_count, fremde Stellen bleiben ohne); Admins bei
     # allen Stellen.
@@ -135,6 +137,9 @@ def list_jobs():
         for job in jobs_out:
             if job["id"] in counted_ids:
                 job["match_count"] = counts.get(job["id"], 0)
+        if counted_ids:
+            ai_log.log_decision("match_count", [{"job_id": job_id, "count": counts.get(job_id, 0)}
+                                                for job_id in counted_ids])
     return jsonify(
         jobs=jobs_out,
         page=page,
@@ -284,7 +289,10 @@ def get_job(job_id):
     # berechnen/ausliefern (can_manage deckt beides ab), damit die Daten sonst
     # niemanden über die Netzwerk-Antwort erreichen.
     if can_manage and job.get("embedding"):
-        result["matching_resumes"] = [_serialize_dates(dict(m)) for m in db.find_matching_resumes(job["embedding"], top_k=5, job_id=job_id)]
+        matches = db.find_matching_resumes(job["embedding"], top_k=5, job_id=job_id)
+        result["matching_resumes"] = [_serialize_dates(dict(m)) for m in matches]
+        ai_log.log_decision("matching_resumes", ai_log.resume_results(matches), job_id=job_id,
+                            detail=f"top_k=5, min={db.MIN_MATCH_SIMILARITY}")
     else:
         result["matching_resumes"] = []
     return jsonify(job=result)
@@ -361,6 +369,8 @@ def match_explanation(job_id, resume_id):
     except ValueError as e:  # inkl. json.JSONDecodeError
         current_app.logger.warning("Unerwartete Begründungs-Antwort: %s", e)
         return jsonify(error="Die Begründung konnte gerade nicht erstellt werden. Bitte später erneut versuchen."), 502
+    ai_log.log_decision("match_explanation", [{"resume_id": resume["id"], "user_id": resume["user_id"]}],
+                        job_id=job["id"], resume_id=resume["id"], model=match_explanation_service.PROFILE_MODEL)
     return jsonify(**explanation)
 
 

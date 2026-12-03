@@ -31,17 +31,22 @@ class ResumeToolResultTest(unittest.TestCase):
 
     def test_only_whitelisted_fields(self):
         with mock.patch.object(a.db, "find_matching_resumes", return_value=SYNTHETIC_RESUMES), \
-                mock.patch.object(a, "update_observation"):
+                mock.patch.object(a, "update_observation"),                 mock.patch.object(a.ai_log.db, "add_ai_decision") as logged:
             text = a._relevant_resumes_context([0.1], "Buchhalter")
         self.assertEqual(text, "- Erika Testfrau (Kurzname: testbuchhalter-a), Rolle: Bilanzbuchhalterin, "
                                "Buchhalterin, Lebenslauf vom 2026-11-01 [Link: /users/501/edit]")
         for field in ("email", "phone", "street", "birth_date", "content", "document_link"):
             self.assertNotIn(SYNTHETIC_RESUMES[0][field], text)
+        # KI-Protokoll (Art. 12 KI-Verordnung): Ergebnis ohne Fragetext
+        fields = logged.call_args.kwargs
+        self.assertEqual(fields["function"], "search_resumes")
+        self.assertEqual(fields["results"][0]["user_id"], SYNTHETIC_RESUMES[0]["user_id"])
+        self.assertNotIn("Buchhalter", str(fields))
 
     def test_missing_role(self):
         resume = {**SYNTHETIC_RESUMES[0], "role": None}
         with mock.patch.object(a.db, "find_matching_resumes", return_value=[resume]), \
-                mock.patch.object(a, "update_observation"):
+                mock.patch.object(a, "update_observation"),                 mock.patch.object(a.ai_log.db, "add_ai_decision") as logged:
             text = a._relevant_resumes_context([0.1], "Buchhalter")
         self.assertIn("Rolle: nicht angegeben,", text)
 

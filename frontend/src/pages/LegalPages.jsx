@@ -281,6 +281,19 @@ export function PrivacyPage() {
                     können Fehler enthalten.
                 </p>
                 <p>
+                    Weil das Matching als KI-System mit hohem Risiko gilt, protokollieren
+                    wir seine Ausgaben (Art. 12, 19 und 26 KI-Verordnung): wann wer welche
+                    Kandidatenliste, Trefferzahl, Personensuche, passende Stellen oder
+                    Begründung abgerufen hat, mit den Nummern der betroffenen Lebensläufe
+                    bzw. Stellen, den Prozentwerten und der Version des Verfahrens – ohne
+                    Namen, Texte oder Fragen an den Assistenten. Ebenso protokollieren wir,
+                    wer dein Profil oder deinen Lebenslauf geöffnet hat. Die Protokolle
+                    sieht nur die Administration; wir bewahren sie{' '}
+                    {legal?.ai_log_retention_days ?? 183} Tage auf, auch über eine
+                    Kontolöschung hinaus (Art. 6 Abs. 1 lit. c DSGVO). Welche Einträge dich
+                    betreffen, steht in deinem Datenexport.
+                </p>
+                <p>
                     Hältst du eine Einschätzung für falsch, kannst du unter „Warum passt
                     das?“ eine menschliche Prüfung anfordern. Ein Administrator prüft
                     Einschätzung, Begründung und Lebenslauf und teilt dir das Ergebnis
@@ -305,7 +318,9 @@ export function PrivacyPage() {
                     löschen“): Dabei werden deine Kontodaten, alle Lebensläufe samt
                     Dateien, Matching-Profile, Anschreiben und der Assistent-Verlauf sofort
                     und endgültig gelöscht, die deinem Konto zugeordneten Protokolle der
-                    KI-Aufrufe bei Langfuse ebenfalls.
+                    KI-Aufrufe bei Langfuse ebenfalls. Ausgenommen sind die Protokolle des
+                    Matchings (siehe Abschnitt 6): Sie enthalten nur Nummern und Werte und
+                    werden erst nach Ablauf ihrer Aufbewahrungsfrist gelöscht.
                     Einzeln gelöschte Lebensläufe und Anschreiben werden sofort
                     ausgeblendet und nach {retention.deleted_retention_days} Tagen
                     endgültig gelöscht (auf Anfrage auch früher). Kürzere Fristen für

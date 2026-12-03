@@ -205,7 +205,8 @@ Inhalt
   konto, stellenanbieter, letzte_aktivitaet, lebenslaeufe (alle Versionen inkl.
   Text und Matching-Profil, auch ausgeblendete), ki_begruendungen,
   anschreiben, assistent_verlauf, assistent_anfragen (Missbrauchsschutz),
-  pruefanfragen (deine Anfragen auf menschliche Prüfung), fehlgeschlagene_anmeldungen.
+  pruefanfragen (deine Anfragen auf menschliche Prüfung), protokolle (wer dein
+  Profil geöffnet hat, Matching-Ausgaben zu dir), fehlgeschlagene_anmeldungen.
 - lebenslaeufe/: die Dateien deiner Lebensläufe ({len(files)} Datei(en)).
 
 Nicht enthalten
@@ -225,12 +226,49 @@ Protokollierung der KI-Aufrufe), Stellenanbieter nur mit deiner Einwilligung
 zur Sichtbarkeit.
 Speicherdauer: bis zur Löschung des Kontos; ausgeblendete Lebensläufe und
 Anschreiben {cfg['deleted_retention_days']} Tage; inaktive Konten {inactive};
-Sicherungskopien 14 Tage.
+Sicherungskopien 14 Tage; KI- und Zugriffsprotokolle mindestens 6 Monate (auch
+nach Kontolöschung, Aufbewahrungspflicht nach der KI-Verordnung).
 Herkunft: von dir eingegeben oder hochgeladen bzw. von der KI daraus erzeugt.
 Automatisierte Entscheidungen im Sinne von Art. 22 DSGVO finden nicht statt.
 
 Einzelheiten und deine Rechte: Datenschutzerklärung unter /datenschutz.
 """
+
+
+def _own_log_entries(user_id):
+    """KI- und Zugriffsprotokolle zur Person (Art. 15): Wer hat dein Profil
+    bzw. deinen Lebenslauf geöffnet (Rolle und Stellenanbieter, ohne
+    Nutzer-ID der zugreifenden Person) und welche Matching-Ausgaben dich
+    betrafen - jeweils nur dein eigener Eintrag, nicht die anderer Personen
+    derselben Liste (Art. 15 Abs. 4)."""
+    logs = db.logs_about_user(user_id)
+    company = {}
+
+    def customer_name(customer_id):
+        if customer_id and customer_id not in company:
+            company[customer_id] = (db.get_customer(customer_id) or {}).get("company_name")
+        return company.get(customer_id)
+
+    def who(row):
+        if row.get("actor_user_id") == user_id:
+            return "du selbst"
+        role = row.get("actor_role") or "nicht angemeldet"
+        name = customer_name(row.get("actor_customer_id"))
+        return f"{role} ({name})" if name else role
+
+    accesses = [{"zeit": row["created_at"], "aktion": row["action"], "von": who(row),
+                 "lebenslauf_id": row.get("resume_id"), "stelle_id": row.get("job_id")}
+                for row in logs["accesses"]]
+    decisions = []
+    for row in logs["ai_decisions"]:
+        own = [r for r in row["results"] if r.get("user_id") == user_id]
+        if row.get("actor_user_id") != user_id and not own:
+            continue
+        decisions.append({"zeit": row["created_at"], "funktion": row["function"], "angefragt_von": who(row),
+                          "stelle_id": row.get("job_id"), "lebenslauf_id": row.get("resume_id"),
+                          "ergebnis": own if row.get("actor_user_id") != user_id else row["results"],
+                          "profil_version": row.get("profile_version"), "modell": row.get("model")})
+    return {"zugriffe_auf_dein_profil": accesses, "ki_ausgaben": decisions}
 
 
 def export_account(user_id):
@@ -272,6 +310,7 @@ def export_account(user_id):
         "assistent_verlauf": _assistant_history(user),
         "assistent_anfragen": rows["assistant_requests"],
         "pruefanfragen": rows["review_requests"],
+        "protokolle": _own_log_entries(user_id),
         "fehlgeschlagene_anmeldungen": failures,
     }
 

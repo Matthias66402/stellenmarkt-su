@@ -10,7 +10,7 @@ from models.customer import (
     delete_customer,
 )
 from models.job import Job, list_jobs, count_jobs, count_active_jobs, count_active_matches, get_job, get_active_job, create_job, update_job, delete_job, find_matching_jobs, job_similarity, user_match_similarities, job_match_counts
-from models.resume import Resume, create_resume, get_resume, list_resumes_for_user, delete_resume, find_matching_resumes
+from models.resume import Resume, create_resume, get_resume, get_resume_by_file, list_resumes_for_user, delete_resume, find_matching_resumes
 from models.match_explanation import MatchExplanation, get_match_explanation, save_match_explanation
 from models.cover_letter import CoverLetter, create_cover_letter, get_cover_letter, list_cover_letters, delete_cover_letter
 from models.assistant_guard import (
@@ -28,4 +28,6 @@ from models.login_guard import LoginFailure, record_login_failure, login_failure
 from models.account import delete_user_account, export_user_rows, count_admins
 from models.review_request import (ReviewRequest, create_review_request, count_open_review_requests,
                                    list_review_requests, get_review_request, resolve_review_request, admin_emails)
+from models.ai_log import (AiDecisionLog, AccessLog, add_ai_decision, add_access, list_ai_decisions, list_access,
+                           logs_about_user, purge_ai_logs)
 from models.retention import UserActivity, touch_user_activity, last_seen_by_user, purge_deleted, inactive_users, mark_inactivity_warned

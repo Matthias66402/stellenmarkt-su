@@ -36,6 +36,20 @@ def create_resume(content, document_link, user_id, match_profile=None, match_pro
         return resume.id
 
 
+def get_resume_by_file(filename, include_deleted=False):
+    """Lebenslauf-Version zu einer Datei unter data/resumes (document_link
+    /tools/resume/<filename>); neueste zuerst, falls sich Versionen eine Datei
+    teilen. None, wenn keine (nicht gelöschte) Version sie verwendet."""
+    with get_session() as session:
+        stmt = select(Resume).where(Resume.document_link.like(f"%/{filename}")).order_by(Resume.id.desc())
+        if not include_deleted:
+            stmt = stmt.where(Resume.deleted.is_(False))
+        for resume in session.scalars(stmt).all():
+            if resume.document_link.rsplit("/", 1)[-1] == filename:
+                return to_dict(resume)
+        return None
+
+
 def get_resume(resume_id):
     with get_session() as session:
         stmt = select(Resume).where(Resume.id == resume_id, Resume.deleted.is_(False))

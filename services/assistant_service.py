@@ -14,6 +14,7 @@ from openai import APIStatusError as OpenAIAPIStatusError
 import db
 from embeddings import embed_text, strip_html_to_text
 from services import assistant_memory
+from services import ai_log
 from services.ai_clients import GROQ_API_KEY, OPENAI_BASE_URL, openai_client, groq_client
 from services.ai_usage import log_message_usage
 from services.permissions import user_read_permission
@@ -263,6 +264,9 @@ def _relevant_resumes_context(embedding, query=None, logger=None):
         update_observation(output=[], level="WARNING", status_message="Kein Embedding der Frage")
         return None
     resumes = db.find_matching_resumes(embedding, top_k=5, min_similarity=_QUESTION_MATCH_MIN_SIMILARITY)
+    # KI-Protokoll ohne den Fragetext (Freitext, kann Personendaten enthalten).
+    ai_log.log_decision("search_resumes", ai_log.resume_results(resumes),
+                        detail=f"Assistent, top_k=5, min={_QUESTION_MATCH_MIN_SIMILARITY}")
     update_observation(output=[
         {"resume_id": resume["id"], "short_name": resume["short_name"],
          "similarity": round(float(resume["similarity"]), 3) if resume.get("similarity") is not None else None}

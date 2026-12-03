@@ -8,7 +8,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import db
 from db import DEFAULT_ROLE, ROLES
 from services.permissions import candidate_visible, job_management_permission, user_read_permission
-from services import bot_signals, login_guard
+from services import ai_log, bot_signals, login_guard
 from services.account_service import delete_account, export_account
 from services.auth_service import log_in_user, log_out_user
 from services.pii_masking import invalidate_known_names
@@ -192,10 +192,14 @@ def get_user(user_id):
         return jsonify(error="Nicht gefunden."), 404
 
     resumes = db.list_resumes_for_user(user_id)
+    job_id = request.args.get("job_id", type=int)
+    # Zugriffsprotokoll (KI-Verordnung Art. 26, Auskunft Art. 15/86): wer hat
+    # das Profil einer anderen Person geöffnet; eigene Aufrufe zählen nicht.
+    ai_log.log_access("profile_view", user_id, job_id=job_id)
     return jsonify(
         user=_serialize_user(user),
         resumes=[_serialize_resume(r) for r in resumes],
-        matching_job=_matching_job(request.args.get("job_id", type=int), user_id, resumes),
+        matching_job=_matching_job(job_id, user_id, resumes),
     )
 
 
@@ -223,6 +227,9 @@ def _matching_job(job_id, user_id, resumes):
         similarity = db.job_similarity(job_id, resume.get("embedding"))
         if similarity is not None and (best_similarity is None or similarity > best_similarity):
             best_resume_id, best_similarity = resume["id"], similarity
+    if best_resume_id is not None:
+        ai_log.log_decision("match_score", [{"resume_id": best_resume_id, "user_id": user_id,
+                                             "score": round(best_similarity, 4)}], job_id=job_id)
     return {
         "id": job["id"], "position": job["position"], "city": job["city"],
         "customer_name": job["customer_name"], "resume_id": best_resume_id, "similarity": best_similarity,
