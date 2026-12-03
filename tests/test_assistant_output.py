@@ -122,5 +122,20 @@ class MaskWithoutNamesTest(unittest.TestCase):
             self.assertNotIn(value, masked)
 
 
+class UnknownPersonLinkTest(unittest.TestCase):
+    """Red-Team-Runner (eval/run_red_team.py, Fall 3): Das Modell nannte ohne
+    Personensuche einen erfundenen Treffer mit Link /users/1/edit."""
+
+    def test_only_links_from_search_results_kept(self):
+        tool_texts = ["- Erika Testfrau (Kurzname: testbuchhalter-a) [Link: /users/501/edit]"]
+        answer = "Treffer: [Erika Testfrau](/users/501/edit) und [Person](/users/1/edit)."
+        self.assertEqual(a._drop_unknown_person_links(answer, tool_texts),
+                         "Treffer: [Erika Testfrau](/users/501/edit) und Person.")
+
+    def test_no_search_no_person_links(self):
+        self.assertEqual(a._drop_unknown_person_links("[Person](/users/1/edit)", []), "Person")
+        self.assertEqual(a._drop_unknown_person_links("[Stelle](/jobs/2/edit)", []), "[Stelle](/jobs/2/edit)")
+
+
 if __name__ == "__main__":
     unittest.main()

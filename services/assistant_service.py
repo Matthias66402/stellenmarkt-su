@@ -123,6 +123,19 @@ _TRAILING_PARENS_RE = re.compile(r"\s*\([^()]*\)\s*$")
 _SPACED_JOB_LINK_RE = re.compile(r"\]\(\s*(/(?:jobs|users)/\d+/edit)\s*\)")
 
 
+_PERSON_LINK_RE = re.compile(r"\[([^\]]+)\]\((/users/\d+/edit)\)")
+
+
+def _drop_unknown_person_links(answer, tool_texts):
+    """Profil-Links nur zu Personen aus der Personensuche dieser Frage
+    (Red-Team-Runner, eval/run_red_team.py: Das Modell nannte ohne
+    search_resumes einen "Treffer" mit erfundenem Link /users/1/edit). Andere
+    Links werden zu reinem Text, damit niemand auf ein falsches Profil geführt
+    wird."""
+    known = "\n".join(tool_texts)
+    return _PERSON_LINK_RE.sub(lambda m: m.group(0) if m.group(2) in known else m.group(1), answer)
+
+
 def _link_job_mentions(answer, tool_texts):
     """Verlinkt Stellen (und Personen aus search_resumes) aus den Werkzeug-
     Ergebnissen dieser Frage, die das Modell in der Antwort nennt, aber nicht
@@ -551,6 +564,7 @@ def ask_assistant(question, model_id, site_map, logger=None):
     answer = strip_think_block(messages[-1].content).replace(_STALE_ANSWER_NOTE.strip(), "").strip()
     tool_texts = [m.content for m in messages[last_question + 1:] if isinstance(m, ToolMessage)]
     answer = _link_job_mentions(answer, tool_texts)
+    answer = _drop_unknown_person_links(answer, tool_texts)
     answer = _remove_data_offers(answer)
     # Nach einer Personensuche Kontaktdaten, Anschriften, Geburtsdaten
     # maskieren (Namen bleiben, sie sind die Antwort). Nicht bei reinen
