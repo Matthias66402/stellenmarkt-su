@@ -15,6 +15,7 @@ import db
 from embeddings import embed_text, strip_html_to_text
 from services import assistant_memory
 from services import ai_log
+from services.operator_instructions import matching_allowed
 from services.ai_clients import GROQ_API_KEY, OPENAI_BASE_URL, openai_client, groq_client
 from services.ai_usage import log_message_usage
 from services.permissions import user_read_permission
@@ -354,7 +355,8 @@ def _tools_for_session():
     Lebensläufe sehen dürfen (Admin, Stellenanbieter, siehe
     user_read_permission) - nicht für anonyme Besucher und Bewerber."""
     tools = [search_jobs, get_job_details]
-    if user_read_permission():
+    # Stellenanbieter erst nach Bestätigung der Gebrauchsanweisung (operator_instructions).
+    if user_read_permission() and matching_allowed():
         tools.append(search_resumes)
     return tools
 

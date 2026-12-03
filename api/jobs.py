@@ -6,6 +6,7 @@ import db
 from services import ai_log, match_explanation_service
 from services.ai_clients import openai_client
 from services.match_profile_service import PROFILE_VERSION, job_profile_input, profile_and_embed
+from services.operator_instructions import matching_allowed
 from services.permissions import candidate_visible, job_management_permission, own_customer_for_session
 
 jobs_api = Blueprint("jobs_api", __name__, url_prefix="/api/jobs")
@@ -130,7 +131,8 @@ def list_jobs():
     # Rolle 'customer': bei den eigenen Stellen die Anzahl passender
     # Stellensuchender (match_count, fremde Stellen bleiben ohne); Admins bei
     # allen Stellen.
-    elif (session.get("user_role") == "customer" and isinstance(permission, int)) or permission == "admin":
+    elif ((session.get("user_role") == "customer" and isinstance(permission, int)) or permission == "admin") \
+            and matching_allowed():
         counted_ids = [job["id"] for job in jobs_out
                        if permission == "admin" or job["customer_id"] == permission]
         counts = db.job_match_counts(counted_ids)
@@ -288,7 +290,9 @@ def get_job(job_id):
     # Passende Kandidaten für Admins und für den Stellenanbieter der eigenen Stelle
     # berechnen/ausliefern (can_manage deckt beides ab), damit die Daten sonst
     # niemanden über die Netzwerk-Antwort erreichen.
-    if can_manage and job.get("embedding"):
+    # Stellenanbieter erst nach Bestätigung der Gebrauchsanweisung (Art. 13/26 KI-Verordnung).
+    result["instructions_required"] = not matching_allowed()
+    if can_manage and job.get("embedding") and matching_allowed():
         matches = db.find_matching_resumes(job["embedding"], top_k=5, job_id=job_id)
         result["matching_resumes"] = [_serialize_dates(dict(m)) for m in matches]
         ai_log.log_decision("matching_resumes", ai_log.resume_results(matches), job_id=job_id,
@@ -354,6 +358,8 @@ def match_explanation(job_id, resume_id):
     is_own_resume = session.get("user_id") is not None and resume["user_id"] == session.get("user_id")
     if not (permission == "admin" or permission == job["customer_id"] or is_own_resume):
         return jsonify(error="Nicht berechtigt."), 403
+    if not is_own_resume and not matching_allowed():
+        return jsonify(error="Bitte bestätige zuerst die Anleitung zum Matching.", instructions_required=True), 403
     # Stellenanbieter nur für Personen mit Einwilligung (wie die Trefferliste).
     if not candidate_visible(db.get_user(resume["user_id"])):
         return jsonify(error="Nicht gefunden."), 404

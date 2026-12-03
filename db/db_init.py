@@ -48,6 +48,10 @@ _USER_COLUMNS = {
     # zu sein - Standard nein, jederzeit widerrufbar (models/user.py).
     "visible_to_employers": "BOOLEAN NOT NULL DEFAULT FALSE",
     "visible_consent_at": "TIMESTAMP",
+    # Bestätigte Gebrauchsanweisung des Matchings (Stellenanbieter, KI-Verordnung
+    # Art. 13/26), services/operator_instructions.py.
+    "instructions_ack_version": "INT",
+    "instructions_ack_at": "TIMESTAMP",
 }
 
 _RESUME_COLUMNS = {

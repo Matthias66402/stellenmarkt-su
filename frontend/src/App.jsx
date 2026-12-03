@@ -32,6 +32,16 @@ export default function App() {
         setNavOpen(false)
     }, [location.pathname])
 
+    // Stellenanbieter bestätigen erst die Anleitung zum KI-Matching (KI-Verordnung
+    // Art. 13/26, services/operator_instructions.py) - bis dahin landen sie dort.
+    // Die Sperre selbst sitzt im Backend (matching_allowed).
+    useEffect(() => {
+        const open = ['/ki-anleitung', '/impressum', '/datenschutz']
+        if (user?.instructions_required && !open.includes(location.pathname)) {
+            navigate('/ki-anleitung', { replace: true })
+        }
+    }, [user, location.pathname, navigate])
+
     function navClass(active) {
         return active ? 'active' : undefined
     }
@@ -316,6 +326,7 @@ export default function App() {
             <footer className="app-footer">
                 <Link to="/impressum">Impressum</Link>
                 <Link to="/datenschutz">Datenschutz</Link>
+                <Link to="/ki-anleitung">KI-Matching</Link>
             </footer>
         </ConfirmProvider>
     )

@@ -20,6 +20,7 @@ import CustomerEditPage from './pages/CustomerEditPage.jsx'
 import UsersPage from './pages/UsersPage.jsx'
 import ReviewsPage from './pages/ReviewsPage.jsx'
 import AiLogsPage from './pages/AiLogsPage.jsx'
+import OperatorInstructionsPage from './pages/OperatorInstructionsPage.jsx'
 import UserEditPage from './pages/UserEditPage.jsx'
 import ToolResumePage from './pages/ToolResumePage.jsx'
 import ToolJobofferPage from './pages/ToolJobofferPage.jsx'
@@ -59,6 +60,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                     <Route path="register" element={<RegisterPage />} />
                     <Route path="impressum" element={<ImprintPage />} />
                     <Route path="datenschutz" element={<PrivacyPage />} />
+                    <Route path="ki-anleitung" element={<OperatorInstructionsPage />} />
                 </Route>
             </Routes>
         </BrowserRouter>

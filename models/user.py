@@ -25,6 +25,9 @@ class User(Base):
     # Personensuche, Nutzerprofil) - Standard nein, siehe visible_candidate_ids().
     visible_to_employers = Column(Boolean, nullable=False, server_default=false())
     visible_consent_at = Column(DateTime)
+    # Bestätigte Version der Gebrauchsanweisung (services/operator_instructions.py)
+    instructions_ack_version = Column(Integer)
+    instructions_ack_at = Column(DateTime)
     created_at = Column(DateTime, nullable=False, server_default=func.current_timestamp())
     updated_at = Column(DateTime, nullable=False, server_default=func.current_timestamp())
 
@@ -47,6 +50,16 @@ def set_visible_to_employers(user_id, visible):
             return
         user.visible_to_employers = bool(visible)
         user.visible_consent_at = func.current_timestamp() if visible else None
+
+
+def acknowledge_instructions(user_id, version):
+    """Bestätigung der Gebrauchsanweisung (Version und Zeitpunkt) speichern."""
+    with get_session() as session:
+        user = session.get(User, user_id)
+        if user is None:
+            return
+        user.instructions_ack_version = version
+        user.instructions_ack_at = func.current_timestamp()
 
 
 def list_users(visible_candidates_only=False):

@@ -7,6 +7,7 @@ import db
 from db import DEFAULT_ROLE
 from services import bot_signals, login_guard
 from services.auth_service import log_in_user, log_out_user
+from services.operator_instructions import instructions_required
 from services.pii_masking import invalidate_known_names
 
 auth_api = Blueprint("auth_api", __name__, url_prefix="/api/auth")
@@ -21,6 +22,8 @@ def _session_user():
         "short_name": session.get("user_short_name"),
         "role": session.get("user_role"),
         "customer_id": session.get("user_customer_id"),
+        # Stellenanbieter: Gebrauchsanweisung des Matchings noch zu bestätigen
+        "instructions_required": instructions_required(),
     }
 
 
@@ -49,6 +52,7 @@ def me():
                 short_name: {type: string}
                 role: {type: string}
                 customer_id: {type: integer, nullable: true}
+                instructions_required: {type: boolean, description: "Stellenanbieter muss die Gebrauchsanweisung (/ki-anleitung) bestätigen"}
     """
     if not session.get("user_id"):
         return jsonify(user=None)

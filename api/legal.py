@@ -44,7 +44,15 @@ def get_legal():
                     # Ablauf der Login-Sitzung ohne Aktivität (app.py), für den Cookie-Abschnitt.
                     "session_lifetime_hours": int(os.environ.get("SESSION_LIFETIME_HOURS", "8")),
                     # Aufbewahrung der KI-/Zugriffsprotokolle (services/ai_log.py)
-                    "ai_log_retention_days": _ai_log_retention_days()})
+                    "ai_log_retention_days": _ai_log_retention_days(),
+                    # Kennzahlen der Gebrauchsanweisung (/ki-anleitung)
+                    "matching": _matching_facts()})
+
+
+def _matching_facts():
+    from services.operator_instructions import matching_facts
+
+    return matching_facts()
 
 
 def _ai_log_retention_days():

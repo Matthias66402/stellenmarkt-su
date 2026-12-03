@@ -11,6 +11,7 @@ from models import (
     update_user,
     update_user_role,
     set_visible_to_employers,
+    acknowledge_instructions,
     delete_user_account,
     export_user_rows,
     count_admins,

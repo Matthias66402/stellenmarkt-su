@@ -37,6 +37,7 @@ def log_in_user(user):
     session["user_role"] = user["role"]
     session["user_customer_id"] = user.get("customer_id")
     session["auth_stamp"] = _auth_stamp(user)
+    session["instructions_ack_version"] = user.get("instructions_ack_version")
 
 
 def log_out_user():
@@ -59,6 +60,8 @@ def refresh_session_user():
     session["user_role"] = user["role"]
     session["user_customer_id"] = user.get("customer_id")
     session["user_short_name"] = user["short_name"]
+    # Bestätigte Gebrauchsanweisung (services/operator_instructions.py)
+    session["instructions_ack_version"] = user.get("instructions_ack_version")
     _touch_activity(user_id)
 
 

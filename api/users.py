@@ -9,6 +9,7 @@ import db
 from db import DEFAULT_ROLE, ROLES
 from services.permissions import candidate_visible, job_management_permission, user_read_permission
 from services import ai_log, bot_signals, login_guard
+from services.operator_instructions import INSTRUCTIONS_VERSION, matching_allowed
 from services.account_service import delete_account, export_account
 from services.auth_service import log_in_user, log_out_user
 from services.pii_masking import invalidate_known_names
@@ -219,6 +220,8 @@ def _matching_job(job_id, user_id, resumes):
     permission = job_management_permission()
     if not (permission == "admin" or permission == job["customer_id"] or _is_self(user_id)):
         return None
+    if not matching_allowed():  # Gebrauchsanweisung noch nicht bestätigt
+        return None
 
     best_resume_id, best_similarity = None, None
     for resume in resumes:
@@ -256,6 +259,41 @@ def my_seen_by():
     if session.get("user_role") != "user" or not session.get("user_id"):
         return jsonify(error="Nicht berechtigt."), 403
     return jsonify(events=ai_log.visibility_report(session["user_id"]), retention_days=ai_log.retention().days)
+
+
+@users_api.route("/me/instructions-ack", methods=["POST"])
+def acknowledge_instructions():
+    """Gebrauchsanweisung des Matchings bestätigen (Stellenanbieter, KI-Verordnung
+    Art. 13/26). Erst danach zeigt die App ihnen Kandidatenlisten, Trefferzahlen,
+    Einzelwerte, Begründungen und die Personensuche.
+    ---
+    tags:
+      - Users
+    security:
+      - sessionAuth: []
+    parameters:
+      - in: body
+        name: body
+        schema:
+          type: object
+          required: [version]
+          properties:
+            version: {type: integer, description: "gelesene Version (instructions_version aus /api/legal)"}
+    responses:
+      200:
+        description: Bestätigt.
+      403:
+        description: Nur für Stellenanbieter.
+      409:
+        description: Veraltete Version gelesen - Seite neu laden.
+    """
+    if session.get("user_role") != "customer" or not session.get("user_id"):
+        return jsonify(error="Nicht berechtigt."), 403
+    if (request.get_json(silent=True) or {}).get("version") != INSTRUCTIONS_VERSION:
+        return jsonify(error="Die Anleitung wurde inzwischen geändert. Bitte lade die Seite neu."), 409
+    db.acknowledge_instructions(session["user_id"], INSTRUCTIONS_VERSION)
+    session["instructions_ack_version"] = INSTRUCTIONS_VERSION
+    return jsonify(ok=True, version=INSTRUCTIONS_VERSION)
 
 
 @users_api.route("/me/visibility", methods=["PUT"])
