@@ -32,6 +32,9 @@ jobs:
       # PyPI-/OSV-Advisory-Datenbank; jede bekannte Lücke lässt den Job scheitern.
       - name: requirements.txt prüfen
         run: pip-audit -r requirements.txt --progress-spinner off
+      # Exakte Versionen aus dem Image (auch indirekte Abhängigkeiten).
+      - name: requirements.lock prüfen
+        run: pip-audit -r requirements.lock --progress-spinner off
 
   npm-audit:
     name: Frontend-Abhängigkeiten (npm audit)

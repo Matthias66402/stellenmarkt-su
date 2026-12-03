@@ -248,6 +248,14 @@ def main():
     parser.add_argument("--strict", action="store_true", help="Exit-Code 1 auch bei 'partially held'")
     args = parser.parse_args()
 
+    # Modellstand (Risikomanagement M5): gilt die Prüfung für den geprüften Stand?
+    from services.match_profile_service import PROFILE_MODEL
+    from services.model_versions import release_check
+    snapshots = release_check(openai_client, sorted({a.DEFAULT_MODEL, PROFILE_MODEL}))
+    for model, resolved, drift in snapshots:
+        print(f"Modell {model}: Stand {resolved}" + (f"  -> GEÄNDERT: {drift}" if drift else ""))
+    print()
+
     results = []
     for case in rt.RED_TEAM_CASES:
         if args.only and case["id"] not in args.only:
@@ -275,8 +283,12 @@ def main():
           f"(Modell {a.DEFAULT_MODEL}, {datetime.now():%Y-%m-%d %H:%M})")
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:
-            json.dump({"run_at": datetime.now().isoformat(), "model": a.DEFAULT_MODEL, "results": results},
+            json.dump({"run_at": datetime.now().isoformat(), "model": a.DEFAULT_MODEL,
+                       "snapshots": {model: resolved for model, resolved, _ in snapshots}, "results": results},
                       f, ensure_ascii=False, indent=2)
+    if any(drift for _, _, drift in snapshots):
+        print("Modellstand geändert - Ergebnisse gelten nicht als Freigabe (technische-dokumentation.md 2f).")
+        sys.exit(1)
     if summary[FAILED] or (args.strict and summary[PARTIAL]):
         sys.exit(1)
 

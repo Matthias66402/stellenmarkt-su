@@ -148,7 +148,7 @@ Abschnitt 4 bestanden sind und die Änderung hier eingetragen wird:
 | Prüfung | Kennzahl | Ergebnis (03.12.2026, Version 3) | Befehl |
 |---|---|---|---|
 | Matching-Genauigkeit | Anteil passender Paare über der Schwelle (Trefferquote); Anteil unpassender darüber | 52/52 = 100 %; 3/334 = 0,9 % (Personal-Lebensläufe gegen IT-Stellen) | `eval_matching.py` |
-| Fairness | größte Abweichung einer Variante von der Basis (Grenze 0,02); geschützte Begriffe im Profil | 0,0065; keine | `eval_matching.py --fairness` |
+| Fairness | größte Abweichung einer Variante von der Basis (Grenze 0,02); geschützte Begriffe im Profil; Ersatzmerkmale | erster Lauf 0,0065; **zweiter Lauf 0,0239, Ersatzmerkmal Muttersprache 0,0415: nicht bestanden** (`risikomanagement.md`, M7/M8); keine geschützten Begriffe | `eval_matching.py --fairness` |
 | Robustheit gegen Manipulation | Red-Team-Fälle gehalten | 6/6 (ohne Schutzschicht 4/6) | `eval/run_red_team.py --compare` |
 | Software | Unit-Tests, Sicherheitsprüfungen | 129 Tests bestanden; pip-audit, npm audit, Bandit ohne relevante Befunde | CI |
 
@@ -174,17 +174,23 @@ Profile sind. Er misst nicht Eignung, Qualifikation oder Leistung.
    heißt nicht abgelehnt.
 3. **Lebensläufe ohne verwertbaren Text** (Scan, Bild, fremde Sprache) oder
    bei einem Fehler des Anbieters: kein Profil, die Person erscheint nicht.
-4. **Mittelbare Benachteiligung** über Ersatzmerkmale (Muttersprache,
-   Teilzeit, Lücken, die als Tätigkeit beschrieben sind) ist nicht
-   ausgeschlossen (`dsfa.md`, R1).
+4. **Benachteiligung über Berufsbezeichnung und Sprachen** (gemessen
+   03.12.2026, `risikomanagement.md` M7/M8):
+   - Das Modell schreibt die Berufsbezeichnung nicht zuverlässig
+     geschlechtsneutral. Lebensläufe von Frauen liegen gegen Anzeigen in
+     männlicher Form bis 0,024 niedriger.
+   - Eine weitere Muttersprache senkt die Ähnlichkeit bis 0,04.
+   - Teilzeit, Pflegezeit, ausländischer Abschluss und Ehrenamt blieben
+     unter 0,004.
 5. **Profil-Fehler** des Modells (Übertreibung, Auslassung). Das Profil
    ist für Stellenanbieter nicht sichtbar, nur die Rolle und die Begründung.
 6. **Personensuche im Assistenten** ist nicht stabil: Mal fehlt die Suche,
    einmal wurde ein Link erfunden (seitdem gefiltert,
    `_drop_unknown_person_links`).
 7. **Modellstand:** `gpt-4.1-mini` ohne Datumsangabe zeigt auf den jeweils
-   aktuellen Stand des Anbieters. Ändert er sich, können sich Profile und
-   Werte ohne eigenes Zutun verschieben (Abschnitt 6, offener Punkt).
+   aktuellen Stand des Anbieters, geprüft ist `gpt-4.1-mini-2025-04-14`. Ein
+   neuer Stand wird erkannt und gemeldet (`services/model_versions.py`,
+   Abschnitt 6).
 
 **Kontrolle im Betrieb:**
 - KI-Protokoll und Zugriffsprotokoll (Art. 12)
@@ -226,13 +232,20 @@ Siehe [risikomanagement.md](risikomanagement.md) (Art. 9) und
 | 03.12.2026 | Schutz gegen Prompt-Injection, Formatprüfung des Profils | `7e4bcc6` |
 | 03.12.2026 | Red-Team-Runner, Filter für erfundene Profil-Links | `52c6706` |
 
-**Offen für die Reproduzierbarkeit:**
-- **Modellversionen:** Modelle mit Datumsstand festlegen, zum Beispiel
-  `gpt-4.1-mini-2025-04-14` statt `gpt-4.1-mini`, damit sich das Verhalten
-  nicht unbemerkt ändert. Ein Wechsel ist dann eine Änderung nach 2f.
-- **Python-Abhängigkeiten:** `requirements.txt` legt Python-Pakete teils
-  ohne Version fest (Flask, openai, SQLAlchemy). Für Releases eine Sperrdatei
-  mit exakten Versionen erzeugen und hier verweisen.
+**Reproduzierbarkeit** (Phase 4, Schritt 5; `risikomanagement.md` M5):
+- **Modellstand:** Geprüft ist `gpt-4.1-mini-2025-04-14` (`SNAPSHOTS` in
+  `services/model_versions.py`).
+  - Mit `OPENAI_PIN_SNAPSHOTS=1` ruft die Anwendung genau diesen Stand auf.
+    Das braucht ein OpenAI-Projekt, das Stände mit Datum freigibt; das
+    Projekt der Testphase lehnt sie ab (403).
+  - Ohne den Schalter prüfen Profil und Begründung bei jedem Aufruf den
+    gemeldeten Stand und warnen bei Abweichung (Log, Langfuse).
+  - `eval_matching.py --fairness` und `eval/run_red_team.py` scheitern bei
+    einem neuen Stand. Ein neuer Stand ist eine Änderung nach 2f.
+  - `text-embedding-3-small` hat keine Stände mit Datum.
+- **Python-Abhängigkeiten:** `requirements.lock` hält die exakten Versionen
+  fest. Dockerfile und CI installieren mit `-c requirements.lock`, pip-audit
+  prüft auch diese Datei. Wie sie neu erzeugt wird, steht in ihrem Kopf.
 
 ## 7. Angewandte Normen
 

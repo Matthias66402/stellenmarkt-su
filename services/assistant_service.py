@@ -23,6 +23,7 @@ from services.permissions import user_read_permission
 from services.pii_masking import mask_text
 from services.text_utils import compact_whitespace, strip_think_block
 from services.tracing import traced, update_observation
+from services.model_versions import api_model
 
 _GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 
@@ -444,7 +445,7 @@ def _chat_model(model_id, tools):
     via_groq = MODEL_CLIENTS.get(model_id) is groq_client
     extra = {"reasoning_effort": "low"} if model_id in REASONING_MODELS else {}
     model = ChatOpenAI(
-        model=model_id,
+        model=api_model(model_id),  # Stand mit Datum, wenn freigeschaltet (services/model_versions.py)
         api_key=GROQ_API_KEY if via_groq else os.environ["OPENAI_API_KEY"],
         base_url=_GROQ_BASE_URL if via_groq else OPENAI_BASE_URL,
         use_responses_api=False,

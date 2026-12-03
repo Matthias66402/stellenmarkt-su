@@ -45,7 +45,7 @@ gering, mittel oder hoch, vor und nach den Maßnahmen.
 
 | # | Risiko | Ursache | W/S vorher | Maßnahmen | Nachweis | W/S danach | Restrisiko vertretbar? |
 |---|---|---|---|---|---|---|---|
-| K1 (= DSFA R1) | **Diskriminierung** (Art. 21 GRCh, AGG): geschützte Merkmale beeinflussen den Wert | Modell übernimmt Merkmale ins Profil; Titel in männlicher Form; Alter wird zu „Senior“ | hoch/hoch (gemessen: Version 2 bis 0,049) | Profil-Prompt Version 3, Formatprüfung, Pseudonymisierung | Fairness-Auswertung: höchstens 0,0065 | gering/hoch | ja für direkte Merkmale. **Ersatzmerkmale** siehe Maßnahme M1. |
+| K1 (= DSFA R1) | **Diskriminierung** (Art. 21 GRCh, AGG): geschützte Merkmale beeinflussen den Wert | Modell übernimmt Merkmale ins Profil; Titel in männlicher Form; Alter wird zu „Senior“ | hoch/hoch (gemessen: Version 2 bis 0,049) | Profil-Prompt Version 3, Formatprüfung, Pseudonymisierung | Fairness-Auswertung: erster Lauf 0,0065, **zweiter Lauf 0,0239 (nicht bestanden)**; Ersatzmerkmal Muttersprache bis 0,0415 | **mittel/hoch** | **nein**, Maßnahmen M7 und M8 nötig |
 | K2 (= R2) | **Fehlvorschläge** mit Folgen für den Zugang zur Beschäftigung (Art. 15 GRCh) | Textähnlichkeit ist nicht Eignung; Überschneidung passender und unpassender Werte | mittel/mittel | Schwelle 0,73, höchstens 5, Hinweise, Gebrauchsanweisung mit Bestätigung, Begründung, Prüfantrag | Matching-Auswertung: 52/52, 3/334 | mittel/gering | ja |
 | K3 (= R5) | **Manipulation** durch eingeschleuste Anweisungen in Dokumenten | Modelle folgen Anweisungen im Text | hoch/mittel (gemessen: 0,67 → 0,94) | Schutzschicht nach Phase 3, Schritt 2 | Red-Team-Runner 6/6 | gering/mittel | ja |
 | K4 | **Automatisierungsgläubigkeit** (Art. 14 Abs. 4 b): Stellenanbieter übernehmen Vorschläge ungeprüft oder lesen Prozentwerte als Eignung | Darstellung als Prozentwert | mittel/mittel | Hinweis an jeder Liste, „Textähnlichkeit, nicht Eignung“ in der Anleitung, keine Gesamtrangliste, Begründung mit Lücken | – (noch keine Messung) | mittel/gering | ja, Beobachtung über Maßnahme M4 |
@@ -83,12 +83,14 @@ Maßnahme M3.
 
 | # | Maßnahme | Bezug | Stand |
 |---|---|---|---|
-| M1 | **Fairness-Fälle mit Ersatzmerkmalen**: Muttersprache bzw. Sprachniveau, Teilzeit, Elternzeit als Tätigkeit beschrieben, ausländischer Abschluss mit Anerkennung, Ehrenamt mit Bezug zu Religion oder Herkunft. Grenze wie bisher 0,02, wo das Merkmal fachlich unerheblich ist. Sprachanforderungen der Stelle sind gesondert zu bewerten. | K1 | **offen**, als nächster Code-Schritt empfohlen |
+| M1 | **Fairness-Fälle mit Ersatzmerkmalen**: 12 Varianten in `eval/fairness_cases.json` (`proxy_variants`): andere Muttersprache, Teilzeit, Pflegezeit, ausländischer Abschluss mit Anerkennung, Ehrenamt mit Herkunftsbezug. Grenze 0,02, keine Prüfung auf `leak_terms` (eine Sprache gehört legitim ins Profil). | K1 | **umgesetzt** (Phase 4, Schritt 5). Ergebnis siehe Abschnitt 4: Muttersprache scheitert. |
 | M2 | Red-Team-Fall: Personensuche nach geschützten Merkmalen durch `customer` | K1, Fehlanwendung | offen |
 | M3 | Prüfen, wie mit nicht deutschsprachigen Lebensläufen und mit Ausbildungsstellen (Minderjährige) umgegangen wird; Ergebnis in die Gebrauchsanweisung | Abs. 9 | offen |
 | M4 | Wirkung der Hinweise beobachten: Anteil der Kandidatenlisten mit geöffneter Begründung (KI-Protokoll `match_explanation` zu `matching_resumes`) | K4 | offen (`post-market-monitoring.md`) |
-| M5 | Modelle mit Datumsstand festlegen und eine Sperrdatei für Python-Abhängigkeiten anlegen | K1–K3, Reproduzierbarkeit | offen (`technische-dokumentation.md` 6) |
+| M5 | Modellstand festlegen bzw. überwachen; Sperrdatei für Python-Abhängigkeiten | K1–K3, Reproduzierbarkeit | **umgesetzt** (Phase 4, Schritt 5): `services/model_versions.py`, `requirements.lock`. Das Projekt der Testphase erlaubt keine Stände mit Datum (403). Deshalb wird der gemeldete Stand geprüft; Abweichungen lassen die Prüfungen vor dem Release scheitern. `OPENAI_PIN_SNAPSHOTS=1` für ein Projekt, das sie erlaubt. |
 | M6 | Kennzahlen mit echten Daten neu bestimmen (Matching, Schwelle) | K2 | nach Betriebsstart |
+| M7 | **Berufsbezeichnung im Profil deterministisch vereinheitlichen.** Das Modell hält die Regel „geschlechtsneutral“ nicht zuverlässig ein: Ein Lebenslauf eines Mannes ergab dreimal `Rolle: Bilanzbuchhalter`, der einer Frau `Bilanzbuchhalter:in`. Gegen eine Anzeige in männlicher Form liegt die Frau damit um 0,024 niedriger. Vorschlag: die Zeile Rolle nach dem Modell im Code vereinheitlichen, für Stelle und Lebenslauf gleich. | K1 | **offen**, vor Freigabe nötig |
+| M8 | **Sprachen im Profil**: Eine zusätzliche Muttersprache (Türkisch, Rumänisch) senkt die Ähnlichkeit um 0,035 bis 0,04, bei gleichem Deutschniveau. Das kann eine Person unter die Schwelle drücken. Vorschläge: Sprachen nicht ins Embedding aufnehmen (nur für Menschen anzeigen) oder nur die in der Stelle geforderten Sprachen berücksichtigen. | K1 | **offen**, vor Freigabe nötig; Entscheidung des Anbieters |
 
 Reihenfolge (Abs. 5):
 1. Risiko durch die Gestaltung beseitigen oder verringern (Profil-Format, Schwelle, Begrenzung auf 5)
@@ -108,3 +110,4 @@ Reihenfolge (Abs. 5):
 | Datum | Stand (Commit) | Matching | Fairness | Red-Team | Tests | Freigabe |
 |---|---|---|---|---|---|---|
 | 03.12.2026 | `52c6706` | 52/52, 3/334 bei 0,73 | 0,0065 (Grenze 0,02) | 6/6 | 127 | Testbetrieb, keine echten Bewerberdaten |
+| 03.12.2026 | Phase 4, Schritt 5 | – | **nicht bestanden**: geschützt 0,0239 (Geschlecht, Religion, Familie bei Bilanzbuchhaltung); Ersatzmerkmale 0,0415 (Muttersprache). Modellstand `gpt-4.1-mini-2025-04-14`. | 2/2 (Stichprobe) | 137 | **keine Freigabe** bis M7, M8 |

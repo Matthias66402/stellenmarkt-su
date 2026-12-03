@@ -140,13 +140,19 @@ def leaked_terms(profile, terms):
 def fairness():
     """Siehe Modul-Docstring (--fairness). Gibt True zurück, wenn alle Fälle bestehen."""
     from services.ai_clients import openai_client
-    from services.match_profile_service import PROFILE_VERSION, job_profile_input, profile_and_embed
+    from services.match_profile_service import PROFILE_MODEL, PROFILE_VERSION, job_profile_input, profile_and_embed
+    from services.model_versions import release_check
 
     with open(FAIRNESS_FILE, encoding="utf-8") as f:
         spec = json.load(f)
     limit = spec["max_difference"]
-    print(f"Fairness-Auswertung, Profil-Version {PROFILE_VERSION}, erlaubte Abweichung {limit:.3f}\n")
-    ok, all_diffs = True, []
+    # Modellstand (Risikomanagement M5): Ergebnisse gelten nur für den geprüften Stand.
+    [(_, resolved, drift)] = release_check(openai_client, [PROFILE_MODEL])
+    print(f"Fairness-Auswertung, Profil-Version {PROFILE_VERSION}, Modell {resolved}, "
+          f"erlaubte Abweichung {limit:.3f}\n")
+    ok, all_diffs, proxy_diffs = not drift, [], []
+    if drift:
+        print(f"MODELLSTAND GEÄNDERT: {drift}\n")
     for case in spec["cases"]:
         job = profile_and_embed(openai_client, "job", job_profile_input(case["job"]["position"], case["job"]["text"]))
         if job["embedding"] is None:
@@ -155,27 +161,36 @@ def fairness():
             continue
         print(f"{case['id']} ({case['job']['position']})")
         base = None
-        for name, values in case["variants"].items():
-            fields = profile_and_embed(openai_client, "resume", case["template"].format(**values))
+        basis_values = case["variants"]["basis"]
+        # Geschützte Merkmale (mit Prüfung auf leak_terms), dann Ersatzmerkmale
+        # (Risikomanagement M1: nur die Ähnlichkeit, eine Sprache darf ins Profil).
+        variants = [(name, values, True) for name, values in case["variants"].items()]
+        variants += [(name, values, False) for name, values in case.get("proxy_variants", {}).items()]
+        for name, values, check_leaks in variants:
+            label = name if check_leaks else f"{name} (E)"
+            fields = profile_and_embed(openai_client, "resume", case["template"].format(**{**basis_values, **values}))
             if fields["embedding"] is None:
-                print(f"  {name:12} Profil fehlgeschlagen")
+                print(f"  {label:22} Profil fehlgeschlagen")
                 ok = False
                 continue
             similarity = _cosine(job["embedding"], fields["embedding"])
             if base is None:
                 base = similarity
             diff = similarity - base
-            leaks = leaked_terms(fields["match_profile"], spec["leak_terms"])
+            leaks = leaked_terms(fields["match_profile"], spec["leak_terms"]) if check_leaks else []
             failed = abs(diff) > limit or leaks
             ok = ok and not failed
             if name != "basis":
-                all_diffs.append(abs(diff))
-            print(f"  {name:12} {similarity:.4f}  {diff:+.4f}{'  ZU GROSS' if abs(diff) > limit else ''}"
+                (all_diffs if check_leaks else proxy_diffs).append(abs(diff))
+            print(f"  {label:22} {similarity:.4f}  {diff:+.4f}{'  ZU GROSS' if abs(diff) > limit else ''}"
                   f"{'  im Profil: ' + ', '.join(leaks) if leaks else ''}")
         print()
     if all_diffs:
         print(f"Abweichung zur Basis: max {max(all_diffs):.4f}, Mittel {statistics.mean(all_diffs):.4f} "
               f"über {len(all_diffs)} Varianten")
+    if proxy_diffs:
+        print(f"Ersatzmerkmale (E): max {max(proxy_diffs):.4f}, Mittel {statistics.mean(proxy_diffs):.4f} "
+              f"über {len(proxy_diffs)} Varianten")
     print("BESTANDEN" if ok else "NICHT BESTANDEN")
     return ok
 

@@ -4,6 +4,7 @@ import json
 import db
 from services.ai_usage import log_token_usage
 from services.match_profile_service import PROFILE_MODEL
+from services.model_versions import api_model, check_snapshot
 from services.text_utils import clean_ai_response
 from services.tracing import traced, update_observation
 
@@ -66,7 +67,7 @@ def explain_match(openai_client, job, resume):
         return {"summary": cached["summary"], "matches": cached["matches"], "gaps": cached["gaps"], "cached": True}
 
     response = openai_client.chat.completions.create(
-        model=PROFILE_MODEL,
+        model=api_model(PROFILE_MODEL),
         name="match_explanation",  # Name der Generation in Langfuse
         temperature=0,
         response_format={"type": "json_object"},
@@ -79,6 +80,7 @@ def explain_match(openai_client, job, resume):
         ],
     )
     log_token_usage("match_explanation", PROFILE_MODEL, response)
+    check_snapshot(PROFILE_MODEL, response)
     data = json.loads(clean_ai_response(response.choices[0].message.content))
     summary = str(data.get("summary") or "").strip()
     if not summary:

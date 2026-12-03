@@ -5,6 +5,7 @@ from openai import APIError as OpenAIAPIError
 from embeddings import embed_text, strip_html_to_text
 from services.ai_usage import log_token_usage
 from services.injection_guard import DATA_RULE, suspicious_patterns, wrap_document
+from services.model_versions import api_model, check_snapshot
 from services.pii_masking import mask_text
 from services.tracing import traced, update_observation
 
@@ -81,7 +82,7 @@ def build_match_profile(openai_client, kind, text, logger=None):
         return None
     try:
         response = openai_client.chat.completions.create(
-            model=PROFILE_MODEL,
+            model=api_model(PROFILE_MODEL),  # Stand mit Datum, wenn freigeschaltet (services/model_versions.py)
             name=f"match_profile_{kind}",  # Name der Generation in Langfuse
             temperature=0,
             messages=[
@@ -98,6 +99,7 @@ def build_match_profile(openai_client, kind, text, logger=None):
         update_observation(level="ERROR", status_message=f"Matching-Profil-API-Fehler: {e}")
         return None
     log_token_usage(f"match_profile_{kind}", PROFILE_MODEL, response)
+    check_snapshot(PROFILE_MODEL, response)
     return clean_profile(response.choices[0].message.content)
 
 

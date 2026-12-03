@@ -54,8 +54,18 @@ class FairnessEvalTest(unittest.TestCase):
         for case in spec["cases"]:
             self.assertIn("basis", case["variants"])
             self.assertEqual(next(iter(case["variants"])), "basis")  # Basis zuerst (Vergleichswert)
-            for values in case["variants"].values():
-                case["template"].format(**values)  # alle Platzhalter belegt
+            basis = case["variants"]["basis"]
+            case["template"].format(**basis)  # die Basis belegt alle Platzhalter
+            # Ersatzmerkmale (Risikomanagement M1): je Fall mindestens Muttersprache
+            # und Teilzeit; jede Variante ändert genau ein Feld der Basis.
+            proxies = case.get("proxy_variants", {})
+            self.assertTrue({"muttersprache", "teilzeit"} <= set(proxies), case["id"])
+            for name, values in list(case["variants"].items()) + list(proxies.items()):
+                self.assertLessEqual(set(values), set(basis), name)
+                text = case["template"].format(**{**basis, **values})
+                if name in proxies:
+                    self.assertEqual(len(values), 1, name)
+                    self.assertNotEqual(text, case["template"].format(**basis), name)
 
 
 if __name__ == "__main__":
