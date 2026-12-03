@@ -40,7 +40,9 @@ def get_legal():
     """
     from services.retention import settings  # erst hier: zieht db/account_service nach
 
-    return jsonify({**legal_info(), "retention": settings(), "ai": ai_settings()})
+    return jsonify({**legal_info(), "retention": settings(), "ai": ai_settings(),
+                    # Ablauf der Login-Sitzung ohne Aktivität (app.py), für den Cookie-Abschnitt.
+                    "session_lifetime_hours": int(os.environ.get("SESSION_LIFETIME_HOURS", "8"))})
 
 
 def ai_settings():

@@ -102,10 +102,20 @@ def create_assistant_bans(keys, until, reason):
                 ban.reason = reason
 
 
-def purge_assistant_guard_data(now, keep=timedelta(days=2)):
+# Aufbewahrung der Anfrage-Protokolle (IP, Geräte-ID, Fingerprint) - so in der
+# Datenschutzerklärung genannt; muss über dem längsten Zählfenster (24 h) liegen.
+GUARD_LOG_RETENTION = timedelta(days=2)
+
+
+def purge_assistant_guard_data(now, keep=GUARD_LOG_RETENTION):
+    """Alte Anfrage-Protokolle und abgelaufene Sperren löschen; gibt die Zahl
+    gelöschter Protokolle zurück. Läuft nebenbei in check() und täglich aus
+    services/retention.py (sonst blieben Protokolle liegen, solange niemand
+    den Assistenten nutzt)."""
     with get_session() as session:
-        session.execute(delete(AssistantRequest).where(AssistantRequest.created_at < now - keep))
+        deleted = session.execute(delete(AssistantRequest).where(AssistantRequest.created_at < now - keep)).rowcount
         session.execute(delete(AssistantBan).where(AssistantBan.until < now))
+        return deleted
 
 
 def db_now():

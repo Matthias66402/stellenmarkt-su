@@ -23,11 +23,15 @@ class RetentionTest(unittest.TestCase):
             mock.patch.object(retention, "_delete_resume_files", return_value=1),
             mock.patch.object(retention.db, "inactive_users", return_value=[]),
             mock.patch.object(retention.db, "mark_inactivity_warned"),
+            mock.patch.object(retention.db, "db_now", return_value="NOW"),
+            mock.patch.object(retention.db, "purge_assistant_guard_data", return_value=5),
+            mock.patch.object(retention.db, "purge_login_failures", return_value=3),
             mock.patch.object(retention, "delete_account"),
             mock.patch.object(retention.mailer, "send_mail"),
             mock.patch.object(retention.mailer, "configured", return_value=True),
         ]
-        (self.purge, self.files, self.inactive, self.mark, self.delete, self.send,
+        (self.purge, self.files, self.inactive, self.mark, _now, self.guard_purge, self.login_purge,
+         self.delete, self.send,
          self.smtp_ok) = [p.start() for p in patches]
         for p in patches:
             self.addCleanup(p.stop)
@@ -41,7 +45,11 @@ class RetentionTest(unittest.TestCase):
         self.purge.assert_called_once_with(timedelta(days=30))
         self.files.assert_called_once_with(["/tools/resume/x.pdf"])
         self.assertEqual(summary, {"resumes_purged": 2, "cover_letters_purged": 1, "files_deleted": 1,
+                                   "guard_logs_purged": 5, "login_failures_purged": 3,
                                    "warned": 0, "accounts_deleted": 0})
+        # Fristen der Datenschutzerklärung: Missbrauchsschutz 2 Tage, Login-Fehlversuche 1 Tag.
+        self.guard_purge.assert_called_once_with("NOW")
+        self.login_purge.assert_called_once_with()
 
     def test_inactive_accounts_off_by_default(self):
         with mock.patch.dict(os.environ, {}, clear=False):
@@ -86,6 +94,8 @@ class RetentionTest(unittest.TestCase):
         with self._env(INACTIVE_ACCOUNT_MONTHS=12):
             summary = retention.run_retention(dry_run=True)
         self.purge.assert_not_called()
+        self.guard_purge.assert_not_called()
+        self.login_purge.assert_not_called()
         self.delete.assert_not_called()
         self.send.assert_not_called()
         self.assertEqual((summary["warned"], summary["accounts_deleted"]), (1, 1))

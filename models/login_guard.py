@@ -23,12 +23,23 @@ class LoginFailure(Base):
 _KEY_COLUMNS = {"account": LoginFailure.account_key, "ip": LoginFailure.ip}
 
 
+def _delete_expired(session):
+    return session.execute(delete(LoginFailure).where(
+        LoginFailure.created_at < func.localtimestamp() - LOGIN_FAILURE_RETENTION)).rowcount
+
+
 def record_login_failure(account_key, ip):
     """Fehlversuch speichern und dabei alte Einträge löschen."""
     with get_session() as session:
         session.add(LoginFailure(account_key=account_key, ip=ip))
-        session.execute(delete(LoginFailure).where(
-            LoginFailure.created_at < func.localtimestamp() - LOGIN_FAILURE_RETENTION))
+        _delete_expired(session)
+
+
+def purge_login_failures():
+    """Abgelaufene Fehlversuche löschen - täglich aus services/retention.py,
+    damit die Frist auch gilt, wenn niemand mehr falsch einloggt."""
+    with get_session() as session:
+        return _delete_expired(session)
 
 
 def login_failure_times(kind, value, since):

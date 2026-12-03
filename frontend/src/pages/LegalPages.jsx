@@ -179,7 +179,13 @@ export function PrivacyPage() {
                     zu jeder Anfrage IP-Adresse, eine zufällige Geräte-ID (im
                     Session-Cookie) und einen aus Browsermerkmalen berechneten Hashwert
                     (Browser-Fingerprint) und werten technische Merkmale der
-                    Verbindung aus. Diese Protokolle löschen wir nach 2 Tagen. Bei der
+                    Verbindung aus. Den Fingerprint berechnet dein Browser nur, wenn du
+                    eine Frage an den Assistenten abschickst, aus Browser-Kennung,
+                    Sprache, Zeitzone, Bildschirmgröße, Prozessorzahl und einer
+                    Testgrafik; übertragen wird nur der Hashwert, nicht die Merkmale.
+                    Wir nutzen ihn ausschließlich für Anfrage-Limits und Sperren, nicht
+                    zum Wiedererkennen auf anderen Seiten oder für Werbung. Diese
+                    Protokolle löschen wir nach 2 Tagen. Bei der
                     Anmeldung speichern wir Fehlversuche (statt der E-Mail nur einen
                     nicht umkehrbaren Schlüssel, dazu die IP) für einen Tag, um das
                     Durchprobieren von Passwörtern zu bremsen. Rechtsgrundlage: unser
@@ -189,10 +195,18 @@ export function PrivacyPage() {
                 </p>
                 <h3>Cookies</h3>
                 <p>
-                    Wir setzen nur ein technisch notwendiges Session-Cookie (Anmeldung,
-                    Geräte-ID des Missbrauchsschutzes). Es ist nicht per JavaScript lesbar
-                    und läuft nach dem Schließen des Browsers bzw. nach 8 Stunden ohne
-                    Aktivität ab. Keine Analyse- oder Werbe-Cookies.
+                    Wir setzen nur ein technisch notwendiges Session-Cookie. Es enthält
+                    deine Anmeldung, die Geräte-ID des Missbrauchsschutzes (sie ordnet dir
+                    auch deinen Assistent-Verlauf zu) und wird gesetzt, sobald die
+                    Startseite den Assistenten lädt oder du dich anmeldest. Es ist nicht
+                    per JavaScript lesbar und läuft nach dem Schließen des Browsers ab,
+                    nach einer Anmeldung nach {legal?.session_lifetime_hours ?? 8} Stunden
+                    ohne Aktivität. Sonst speichern wir nichts in deinem Browser (kein
+                    Local Storage) und binden keine Inhalte fremder Anbieter ein. Analyse-
+                    oder Werbe-Cookies gibt es nicht. Cookie und Fingerprint sind für die
+                    Anmeldung und den von dir genutzten Assistenten unbedingt erforderlich
+                    (§ 25 Abs. 2 Nr. 2 TDDDG); deshalb fragen wir dafür keine Einwilligung
+                    ab und zeigen kein Cookie-Banner.
                 </p>
                 <h3>Server-Protokolle</h3>
                 <p>

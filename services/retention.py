@@ -14,6 +14,9 @@ run_retention() erledigt:
    - Ohne SMTP-Konfiguration wird niemand gelöscht, weil ohne Warnung
      niemand gelöscht werden soll; es steht dann eine Warnung im Log.
    Admins sind ausgenommen.
+3. Protokolle des Missbrauchsschutzes (assistant_requests, 2 Tage) und
+   Login-Fehlversuche (1 Tag) löschen - auch wenn der Assistent bzw. die
+   Anmeldung gerade niemand nutzt (dort wird sonst nur nebenbei aufgeräumt).
 
 Zeitplan: start_scheduler() (app.py) startet einen Hintergrund-Thread, der
 kurz nach dem Start und dann alle 24 Stunden läuft. Ein Postgres-Advisory-
@@ -111,6 +114,11 @@ def run_retention(dry_run=False):
         resumes, letters, links = db.purge_deleted(timedelta(days=cfg["deleted_retention_days"]))
         summary.update(resumes_purged=resumes, cover_letters_purged=letters,
                        files_deleted=_delete_resume_files(links))
+        # Missbrauchsschutz-Protokolle (2 Tage) und Login-Fehlversuche (1 Tag):
+        # Fristen aus der Datenschutzerklärung, unabhängig davon, ob der
+        # Assistent bzw. die Anmeldung gerade genutzt wird.
+        summary["guard_logs_purged"] = db.purge_assistant_guard_data(db.db_now())
+        summary["login_failures_purged"] = db.purge_login_failures()
     summary.update(_handle_inactive(cfg, dry_run))
     return summary
 
