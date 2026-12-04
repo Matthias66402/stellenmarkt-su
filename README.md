@@ -237,7 +237,7 @@ Rolle `user`, Stellen-Detailseite, Feld „Lebenslauf anpassen“:
 
 ## Sicherheit
 
-Compliance-Dokumente (DSGVO, KI-Verordnung) liegen in [`docs/compliance/`](docs/compliance/README.md): Übersicht mit Stand je Dokument, darunter KI-Risikoeinstufung (Matching = Hochrisiko-KI nach Anhang III Nr. 4, Pflichten ab 02.12.2027) und Datenschutz-Folgenabschätzung.
+Compliance-Dokumente (DSGVO, KI-Verordnung) liegen in [`docs/compliance/`](docs/compliance/README.md): Übersicht mit Stand je Dokument, darunter KI-Risikoeinstufung (Matching = Hochrisiko-KI nach Anhang III Nr. 4, Pflichten ab 02.12.2027) und Datenschutz-Folgenabschätzung. Änderungsablauf, Pflichtprüfungen vor jedem Release und Aufbewahrung der Nachweise (10 Jahre, Tag `release-JJJJ-MM-TT`, `docs/compliance/nachweise/`) regelt `docs/compliance/qualitaetsmanagement.md`.
 
 ### Rollen und Rechte
 

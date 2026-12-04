@@ -10,7 +10,7 @@ Matching berühren.
 
 Die Dokumentation ist 10 Jahre nach dem Inverkehrbringen aufzubewahren
 (Art. 18). Ablage: dieses Repository einschließlich Git-Historie und eine
-Kopie je Release (`qualitaetsmanagement.md`, offen).
+Kopie je Release (`qualitaetsmanagement.md` Abschnitt 5).
 
 ## 1. Allgemeine Beschreibung
 
