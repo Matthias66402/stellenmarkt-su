@@ -27,7 +27,7 @@ export default function MyReviewRequests() {
                     </div>
                 </div>
             </div>
-            <ul className="review-list">
+            <ul className="review-list review-list-scroll">
                 {items.map((item) => (
                     <li key={item.id} className="review-item">
                         <div className="review-item-head">

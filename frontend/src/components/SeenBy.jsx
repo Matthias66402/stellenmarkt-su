@@ -99,7 +99,7 @@ export default function SeenBy() {
                     Bisher hat dich kein Stellenanbieter gesehen.
                 </p>
             ) : (
-                <ul className="review-list">
+                <ul className="review-list review-list-scroll">
                     {data.events.map((event, i) => {
                         const showExplanation =
                             ['suggested', 'score_viewed'].includes(event.kind) &&

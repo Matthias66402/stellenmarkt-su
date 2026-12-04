@@ -2498,9 +2498,15 @@ html.react-app .data-export .subtle-btn {
 .review-request-toggle { margin-top: 8px; font-size: 0.8rem; }
 .review-request-form { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .review-request-form label { font-size: 0.8rem; font-weight: 600; }
-.review-request-form textarea { width: 100%; font: inherit; font-size: 0.85rem; }
+.review-request-form textarea { width: 100%; font: inherit; font-size: 0.85rem; color: #1e1a33; }
+/* Tailwinds Grundregeln (src/tailwind.css, nach style.css geladen) setzen für Felder color: inherit;
+   im dunklen Kasten wäre der Text sonst hell auf weißem Feld. Beschriftung dort hell. */
+.review-request-form textarea::placeholder { color: #6e6987; }
+.match-panel .review-request-form label { color: #e6e1f3; }
 .review-request-sent { margin-top: 8px; font-size: 0.8rem; }
 .review-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+/* Seitenkästen "Deine Prüfanfragen" und "Wer hat dich gesehen?": begrenzte Höhe, Rest scrollt. */
+.review-list-scroll { max-height: 420px; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: rgba(255, 215, 130, 0.5) transparent; }
 .review-item { border: 1px solid #e3e1ea; border-radius: 10px; padding: 12px 14px; background: #fff; color: #1f1b2e; }
 /* Weißer Eintrag auch in dunklen Kästen (z. B. "Deine Prüfanfragen" in .match-panel): Text und Links dunkel. */
 .review-item a { color: #4b2fa3; }
