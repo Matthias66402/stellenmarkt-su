@@ -1,6 +1,7 @@
 from flask import Blueprint, jsonify, request, session
 
 import db
+from services.operator_instructions import INSTRUCTIONS_VERSION
 from services.permissions import customer_management_permission
 
 customers_api = Blueprint("customers_api", __name__, url_prefix="/api/customers")
@@ -135,7 +136,7 @@ def get_customer(customer_id):
         required: true
     responses:
       200:
-        description: Stellenanbieter inkl. can_manage.
+        description: "Stellenanbieter inkl. can_manage; für Admins zusätzlich accounts: Konten der Firma mit Stand der Anleitung zum KI-Matching (instructions_ack_version, instructions_ack_at, instructions_current)."
       404:
         description: Nicht gefunden.
         schema:
@@ -147,6 +148,18 @@ def get_customer(customer_id):
 
     result = _serialize_dates(dict(customer))
     result["can_manage"] = customer_management_permission(customer_id)
+    if session.get("user_role") == "admin":
+        # Stand der Anleitung zum KI-Matching je Konto der Firma; seit Version 3
+        # heißt "aktuell" auch: Selbsttest bestanden (docs/compliance/ki-kompetenz.md S1).
+        result["accounts"] = [{
+            "id": u["id"],
+            "first_name": u["first_name"],
+            "last_name": u["last_name"],
+            "role": u["role"],
+            "instructions_ack_version": u.get("instructions_ack_version"),
+            "instructions_ack_at": u["instructions_ack_at"].isoformat() if u.get("instructions_ack_at") else None,
+            "instructions_current": u.get("instructions_ack_version") == INSTRUCTIONS_VERSION,
+        } for u in db.list_customer_accounts(customer_id)]
     return jsonify(customer=result)
 
 

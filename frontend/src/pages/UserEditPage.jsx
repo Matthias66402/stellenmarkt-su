@@ -22,6 +22,7 @@ import AiBadge from '../components/AiBadge'
 import { formatDate } from '../components/JobTable'
 import MatchExplanation from '../components/MatchExplanation'
 import ResumeViewerWindow from '../components/ResumeViewerWindow'
+import InstructionsStatus from '../components/InstructionsStatus'
 import UserForm from '../components/UserForm'
 import VisibilityConsent from '../components/VisibilityConsent'
 import MatchDisclaimer from '../components/MatchDisclaimer'
@@ -228,6 +229,19 @@ export default function UserEditPage() {
                     )}
                     {isProfile && <DataExport />}
                     {isProfile && <DeleteAccount refreshUser={refreshUser} />}
+                    {!isProfile && isAdmin && u.role === 'customer' && (
+                        <section className="detail-card">
+                            <h2>Anleitung zum KI-Matching</h2>
+                            <p className="side-empty">
+                                <InstructionsStatus user={u} />
+                            </p>
+                            <p className="side-empty">
+                                {u.instructions_current
+                                    ? 'Aktuelle Version bestätigt: Selbsttest bestanden und erklärt, dass die prüfenden Personen die Anleitung kennen. Das Konto sieht Vorschläge, Trefferzahlen und Werte.'
+                                    : 'Die aktuelle Version ist nicht bestätigt. Bis dahin sieht das Konto keine Vorschläge, Trefferzahlen oder Werte.'}
+                            </p>
+                        </section>
+                    )}
                     {!isProfile && isAdmin && u.role === 'user' && (
                         <section className="detail-card">
                             <h2>Sichtbarkeit für Stellenanbieter</h2>

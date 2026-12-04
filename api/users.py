@@ -16,7 +16,7 @@ from services.pii_masking import invalidate_known_names
 
 users_api = Blueprint("users_api", __name__, url_prefix="/api/users")
 
-_DATE_FIELDS = ("created_at", "updated_at", "visible_consent_at")
+_DATE_FIELDS = ("created_at", "updated_at", "visible_consent_at", "instructions_ack_at")
 
 
 def _serialize_dates(row):
@@ -50,6 +50,16 @@ def _is_admin():
     return session.get("user_role") == "admin"
 
 
+def _with_instructions_status(user):
+    """Für Admins bei Stellenanbieter-Konten: hat das Konto die aktuelle
+    Anleitung zum KI-Matching bestätigt? Seit Version 3 heißt das auch:
+    Selbsttest bestanden und prüfende Personen bestätigt (ki-kompetenz.md S1).
+    Bestätigte Version und Zeitpunkt stehen schon in instructions_ack_version/_at."""
+    if user.get("role") == "customer":
+        user["instructions_current"] = user.get("instructions_ack_version") == INSTRUCTIONS_VERSION
+    return user
+
+
 def _is_self(user_id):
     """True, wenn user_id der eingeloggte Nutzer selbst ist (eigenes Profil)."""
     return session.get("user_id") is not None and session.get("user_id") == user_id
@@ -81,10 +91,12 @@ def list_users():
         for user in users:
             seen = last_seen.get(user["id"])
             user["last_seen_at"] = seen.isoformat() if seen else None
+            _with_instructions_status(user)
     return jsonify(
         users=users,
         roles=ROLES,
         customers=[_serialize_dates(dict(c)) for c in db.list_customers()],
+        instructions_version=INSTRUCTIONS_VERSION,
     )
 
 
@@ -197,8 +209,11 @@ def get_user(user_id):
     # Zugriffsprotokoll (KI-Verordnung Art. 26, Auskunft Art. 15/86): wer hat
     # das Profil einer anderen Person geöffnet; eigene Aufrufe zählen nicht.
     ai_log.log_access("profile_view", user_id, job_id=job_id)
+    serialized = _serialize_user(user)
+    if _is_admin():
+        _with_instructions_status(serialized)
     return jsonify(
-        user=_serialize_user(user),
+        user=serialized,
         resumes=[_serialize_resume(r) for r in resumes],
         matching_job=_matching_job(job_id, user_id, resumes),
     )

@@ -4,6 +4,7 @@ Art. 13/26): services/operator_instructions.py, POST /api/users/me/instructions-
 
 Aufruf im Projektverzeichnis: python -m unittest discover tests
 """
+import datetime
 import os
 import unittest
 from unittest import mock
@@ -12,7 +13,7 @@ os.environ.setdefault("OPENAI_API_KEY", "dummy-key-for-tests")
 
 from flask import Flask, session  # noqa: E402
 
-from api import auth, users  # noqa: E402
+from api import auth, customers, users  # noqa: E402
 from services import assistant_service, auth_service, operator_instructions as oi  # noqa: E402
 
 V = oi.INSTRUCTIONS_VERSION
@@ -142,6 +143,72 @@ class AcknowledgeApiTest(_AppCase):
             self.assertTrue(q["explanation"])
         self.assertTrue(oi.self_test_passed(self.RIGHT))
         self.assertFalse(oi.self_test_passed(None))
+
+
+
+class AdminStatusTest(_AppCase):
+    """Admins sehen je Stellenanbieter-Konto, ob die aktuelle Anleitung bestätigt ist."""
+    USERS = [
+        {"id": 5, "role": "customer", "first_name": "A", "last_name": "A", "instructions_ack_version": V,
+         "instructions_ack_at": datetime.datetime(2026, 12, 4, 13, 29)},
+        {"id": 6, "role": "customer", "first_name": "B", "last_name": "B", "instructions_ack_version": V - 1,
+         "instructions_ack_at": None},
+        {"id": 7, "role": "user", "first_name": "C", "last_name": "C", "instructions_ack_version": None,
+         "instructions_ack_at": None},
+    ]
+
+    def _list(self):
+        with mock.patch.object(users.db, "list_users", return_value=[dict(u) for u in self.USERS]),                 mock.patch.object(users.db, "last_seen_by_user", return_value={}),                 mock.patch.object(users.db, "list_customers", return_value=[]):
+            return self.client.get("/api/users").get_json()
+
+    def test_admin_sees_status_per_employer(self):
+        self._login("admin")
+        data = self._list()
+        by_id = {u["id"]: u for u in data["users"]}
+        self.assertTrue(by_id[5]["instructions_current"])
+        self.assertFalse(by_id[6]["instructions_current"])
+        self.assertEqual(by_id[5]["instructions_ack_at"], "2026-12-04T13:29:00")  # ISO wie die übrigen Daten
+        self.assertNotIn("instructions_current", by_id[7])  # nur Stellenanbieter
+        self.assertEqual(data["instructions_version"], V)
+
+    def test_employer_view_has_no_status(self):
+        self._login("customer", ack=V)
+        data = self._list()
+        self.assertTrue(all("instructions_current" not in u for u in data["users"]))
+
+
+class CustomerAccountsStatusTest(_AppCase):
+    """Auf der Seite eines Stellenanbieters sehen Admins dessen Konten mit Stand."""
+    ACCOUNTS = [{"id": 5, "first_name": "A", "last_name": "A", "role": "customer", "email": "a@x.de",
+                 "instructions_ack_version": V, "instructions_ack_at": datetime.datetime(2026, 12, 4, 13, 29)},
+                {"id": 6, "first_name": "B", "last_name": "B", "role": "customer", "email": "b@x.de",
+                 "instructions_ack_version": None, "instructions_ack_at": None}]
+
+    def setUp(self):
+        super().setUp()
+        self.app.register_blueprint(customers.customers_api)
+
+    def _get(self):
+        with mock.patch.object(customers.db, "get_customer", return_value={"id": 2, "company_name": "F"}),                 mock.patch.object(customers.db, "list_customer_accounts",
+                                  return_value=[dict(a) for a in self.ACCOUNTS]) as accounts,                 mock.patch.object(customers, "customer_management_permission", return_value=False):
+            return self.client.get("/api/customers/2").get_json()["customer"], accounts
+
+    def test_admin_sees_accounts_with_status(self):
+        self._login("admin")
+        customer, accounts = self._get()
+        accounts.assert_called_once_with(2)
+        a, b = customer["accounts"]
+        self.assertTrue(a["instructions_current"])
+        self.assertEqual(a["instructions_ack_at"], "2026-12-04T13:29:00")
+        self.assertFalse(b["instructions_current"])
+        self.assertNotIn("email", a)  # nur Name und Stand
+
+    def test_others_see_no_accounts(self):
+        for role in ("customer", "user", None):
+            self._login(role, ack=V)
+            customer, accounts = self._get()
+            self.assertNotIn("accounts", customer)
+            accounts.assert_not_called()
 
 
 if __name__ == "__main__":

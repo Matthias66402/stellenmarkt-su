@@ -2468,6 +2468,10 @@ html.react-app .pdf-viewer-page-nav input {
 .self-test-feedback.right { color: #3f6a22; }
 .self-test-feedback.wrong { color: #b42318; }
 .self-test-score { font-weight: 600; }
+/* Konten eines Stellenanbieters mit Stand der Anleitung (CustomerEditPage.jsx, nur Admins). */
+.account-status-head { margin-top: 24px; }
+.account-status-list { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }
+.account-status-list li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .legal-page .consent-toggle + .consent-toggle { margin-top: 10px; }
 
 /* Konto löschen (Profil): Button unter dem Passwortfeld, deaktiviert ohne Passwort. */

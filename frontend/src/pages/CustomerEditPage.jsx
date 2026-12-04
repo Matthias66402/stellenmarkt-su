@@ -3,6 +3,7 @@ import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { apiDelete, apiGet, apiPut } from '../api/client'
 import CustomerForm from '../components/CustomerForm'
 import DetailHeader from '../components/DetailHeader'
+import InstructionsStatus from '../components/InstructionsStatus'
 import { formatDate, jobStatus } from '../components/JobTable'
 import Pager from '../components/Pager'
 import { useConfirm } from '../components/ConfirmProvider'
@@ -140,6 +141,35 @@ export default function CustomerEditPage() {
                                 <p>{address || '-'}</p>
                             </div>
                         </div>
+                    )}
+                    {/* Nur für Admins (GET /api/customers/<id> liefert accounts nur ihnen). */}
+                    {customer.accounts && (
+                        <>
+                            <h2 className="account-status-head">
+                                Konten und Anleitung zum KI-Matching
+                            </h2>
+                            {customer.accounts.length === 0 ? (
+                                <p className="side-empty">
+                                    Noch kein Konto mit der Rolle „customer“ für diesen
+                                    Stellenanbieter.
+                                </p>
+                            ) : (
+                                <ul className="account-status-list">
+                                    {customer.accounts.map((account) => (
+                                        <li key={account.id}>
+                                            <Link to={`/users/${account.id}/edit`}>
+                                                {account.first_name} {account.last_name}
+                                            </Link>
+                                            <InstructionsStatus user={account} />
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                            <p className="side-empty">
+                                Grün: aktuelle Version bestätigt, Selbsttest bestanden. Konten
+                                mit „offen“ sehen keine Vorschläge, Trefferzahlen oder Werte.
+                            </p>
+                        </>
                     )}
                 </section>
 

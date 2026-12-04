@@ -72,6 +72,15 @@ def list_users(visible_candidates_only=False):
         return [to_dict(u) for u in session.scalars(stmt).all()]
 
 
+def list_customer_accounts(customer_id):
+    """Konten (Rolle 'customer') eines Stellenanbieters, für die Admin-Ansicht
+    der Firma (Stand der Anleitung zum KI-Matching je Konto)."""
+    with get_session() as session:
+        stmt = (select(User).where(User.customer_id == customer_id, User.role == "customer")
+                .order_by(User.last_name, User.first_name))
+        return [to_dict(u) for u in session.scalars(stmt).all()]
+
+
 def list_user_names():
     """(first_name, last_name) aller Nutzer - Ersetzungsliste für die Maskierung
     personenbezogener Daten (services/pii_masking.py)."""

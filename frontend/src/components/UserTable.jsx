@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import { formatDate } from './JobTable'
+import InstructionsStatus from './InstructionsStatus'
 
-// Spalte "Zuletzt aktiv" (nur Admins bekommen last_seen_at).
+// Spalten "Zuletzt aktiv" und "KI-Anleitung" (nur Admins bekommen
+// last_seen_at und bei Stellenanbietern instructions_current).
 export default function UserTable({ users }) {
     const showLastSeen = users.some((u) => 'last_seen_at' in u)
     return (
@@ -13,13 +15,14 @@ export default function UserTable({ users }) {
                     <th>E-Mail</th>
                     <th>Rolle</th>
                     {showLastSeen && <th>Zuletzt aktiv</th>}
+                    {showLastSeen && <th>KI-Anleitung</th>}
                     <th></th>
                 </tr>
             </thead>
             <tbody>
                 {users.length === 0 && (
                     <tr>
-                        <td colSpan={showLastSeen ? 6 : 5}>
+                        <td colSpan={showLastSeen ? 7 : 5}>
                             Noch keine Nutzer angelegt.
                         </td>
                     </tr>
@@ -34,6 +37,11 @@ export default function UserTable({ users }) {
                         <td>{user.role}</td>
                         {showLastSeen && (
                             <td>{formatDate(user.last_seen_at)}</td>
+                        )}
+                        {showLastSeen && (
+                            <td>
+                                <InstructionsStatus user={user} />
+                            </td>
                         )}
                         <td>
                             <Link

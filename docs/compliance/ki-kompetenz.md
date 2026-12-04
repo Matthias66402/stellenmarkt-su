@@ -126,7 +126,7 @@ selbst, bevor sie committet wird (`qualitaetsmanagement.md` Abschnitt 1).
 
 | Gruppe | Nachweis | Stand |
 |---|---|---|
-| Stellenanbieter | Bestätigung der Anleitung je Version (`instructions_ack_version`, `instructions_ack_at`). Seit Version 3 nur mit bestandenem Selbsttest und der Erklärung, dass die prüfenden Personen die Anleitung kennen, Fachkenntnis haben und vom Vorschlag abweichen dürfen. Das belegt Lesen, Verständnis der Kernpunkte und die Zusage zum Personal, nicht die Schulung selbst. Die Schulung weisen die Stellenanbieter selbst nach. | umgesetzt |
+| Stellenanbieter | Bestätigung der Anleitung je Version (`instructions_ack_version`, `instructions_ack_at`). Seit Version 3 nur mit bestandenem Selbsttest und der Erklärung, dass die prüfenden Personen die Anleitung kennen, Fachkenntnis haben und vom Vorschlag abweichen dürfen. Das belegt Lesen, Verständnis der Kernpunkte und die Zusage zum Personal, nicht die Schulung selbst. Die Schulung weisen die Stellenanbieter selbst nach. Admins sehen den Stand je Konto in der Nutzerliste (Spalte „KI-Anleitung“) und auf der Seite des Kontos. | umgesetzt |
 | Anbieter, Administration | Eintrag in die Tabelle unten | ab heute |
 
 | Datum | Person (Rolle) | Inhalt | Form |
