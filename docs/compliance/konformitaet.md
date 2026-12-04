@@ -46,7 +46,7 @@ selbst und hält das Ergebnis fest.
 | 13 | Transparenz, Gebrauchsanweisung | `/ki-anleitung`, `gebrauchsanweisung-betreiber.md` | umgesetzt; Lebensdauer und Robustheit ergänzen |
 | 14 | Menschliche Aufsicht | `menschliche-aufsicht.md` | umgesetzt |
 | 15 | Genauigkeit, Robustheit, Cybersicherheit | Matching- und Fairness-Auswertung, Red-Team, `toms.md` | teilweise; Hosting und TOMs offen |
-| 17 | Qualitätsmanagement | `qualitaetsmanagement.md` | Entwurf; Q1 bis Q5 offen |
+| 17 | Qualitätsmanagement | `qualitaetsmanagement.md` | Entwurf; Q2 bis Q5 offen |
 
 ### Protokoll der Bewertung
 

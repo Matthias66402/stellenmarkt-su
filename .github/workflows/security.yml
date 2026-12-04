@@ -1,12 +1,13 @@
 # Sicherheitsprüfungen (Phase 3, Schritt 3): bekannte Lücken in Abhängigkeiten
 # (pip-audit, npm audit) und typische Fehler im Python-Code (Bandit).
-# Läuft bei Push/PR auf main, wöchentlich (neue Advisories zu unveränderten
+# Läuft bei jedem Push (auch Arbeits-Branches, qualitaetsmanagement.md Q1),
+# bei PRs auf main, wöchentlich (neue Advisories zu unveränderten
 # Abhängigkeiten) und von Hand. Updates schlägt Dependabot vor (.github/dependabot.yml).
 name: Security
 
 on:
   push:
-    branches: [main]
+    branches-ignore: ["dependabot/**"]
   pull_request:
     branches: [main]
   schedule:
@@ -15,6 +16,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   pip-audit:

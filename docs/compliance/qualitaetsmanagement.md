@@ -39,7 +39,7 @@ möglich. Ausgleich:
 |---|---|---|---|
 | a) | Strategie zur Einhaltung der Vorschriften, Konformitätsbewertung, Änderungen | Einstufung und Pflichtenliste in `ki-risikoeinstufung.md`; vorab festgelegte und wesentliche Änderungen in `technische-dokumentation.md` 2f; Konformitätsbewertung in `konformitaet.md` | Konformität offen |
 | b) | Entwurf, Entwurfskontrolle, Entwurfsprüfung | Abschnitt 3: Änderungsablauf. Prompts und Schwelle sind versioniert (`PROFILE_VERSION`, `EXPLANATION_VERSION`, `INSTRUCTIONS_VERSION`, `MIN_MATCH_SIMILARITY`). | umgesetzt |
-| c) | Entwicklung, Qualitätskontrolle, Qualitätssicherung | Git, ein Branch je Vorhaben, Unit-Tests, CI, Review vor jedem Commit | umgesetzt, Lücke Q1 |
+| c) | Entwicklung, Qualitätskontrolle, Qualitätssicherung | Git, ein Branch je Vorhaben, Unit-Tests, CI auf jedem Branch, Review vor jedem Commit | umgesetzt |
 | d) | Prüfungen vor, während und nach der Entwicklung, mit Häufigkeit | Abschnitt 4 | umgesetzt |
 | e) | Technische Spezifikationen und Normen | Abschnitt 6 | keine harmonisierten Normen verfügbar |
 | f) | Datenmanagement | `daten-governance.md` (Testdaten, Eingabedaten), `loeschkonzept.md`, `verarbeitungsverzeichnis.md` | umgesetzt |
@@ -68,16 +68,18 @@ möglich. Ausgleich:
    Aussage der Gebrauchsanweisung, wird `INSTRUCTIONS_VERSION` erhöht. Dann
    bestätigen alle Stellenanbieter neu.
 6. **Freigeben:** Der Anbieter gibt frei, wenn alle Pflichtprüfungen bestanden
-   sind. Danach wird der Branch in `main` übernommen und das Release
-   archiviert (Abschnitt 5).
+   sind und die CI für den letzten Commit des Branches grün ist (Push des
+   Branches auf GitHub, dann CI und Sicherheitsprüfungen abwarten). Danach
+   wird der Branch in `main` übernommen und das Release archiviert
+   (Abschnitt 5).
 
 ## 4. Prüfungen
 
 | Prüfung | Was | Wann | Bestehen |
 |---|---|---|---|
 | Unit-Tests | `python -m unittest discover tests` | vor jedem Commit, in der CI | alle grün |
-| CI | Syntax, Tests, App-Start gegen Postgres, Docker-Build, Frontend-Build mit `npm ci` (`.github/workflows/main.yml`) | Push und Pull Request auf `main` | grün |
-| Sicherheitsprüfungen | `pip-audit` (auch `requirements.lock`), `npm audit` ab „high“, Bandit (`.github/workflows/security.yml`); Dependabot | Push und Pull Request auf `main`, wöchentlich | grün |
+| CI | Syntax, Tests, App-Start gegen Postgres, Docker-Build, Frontend-Build mit `npm ci` (`.github/workflows/main.yml`) | jeder Push auf jeden Branch, Pull Request auf `main` | grün, vor der Übernahme in `main` |
+| Sicherheitsprüfungen | `pip-audit` (auch `requirements.lock`), `npm audit` ab „high“, Bandit (`.github/workflows/security.yml`); Dependabot | jeder Push auf jeden Branch, Pull Request auf `main`, wöchentlich | grün, vor der Übernahme in `main` |
 | Matching-Auswertung | `eval_matching.py`, nur in der Auswertungs-DB (`daten-governance.md` 2a) | vor jedem Release mit Änderung am Matching | alle passenden Paare bis auf begründete Ausnahmen über der Schwelle; unpassende darüber dokumentiert |
 | Fairness | `eval_matching.py --fairness` | vor jedem Release mit Änderung an Prompt, Modell oder Vergleich; bei neuem Modellstand | höchstens 0,02, keine geschützten Merkmale im Profil |
 | Red-Team | `eval/run_red_team.py` | vor jedem Release | alle Fälle `held` |
@@ -162,7 +164,7 @@ Entscheidung hier fest.
 
 | # | Lücke | Maßnahme | Stand |
 |---|---|---|---|
-| Q1 | Die CI läuft nur für `main`. Die Branches der Phasen werden ohne CI-Lauf übernommen. Fehler zeigen sich erst danach. | CI auch für Pushes auf Arbeits-Branches oder Übernahme nur per Pull Request | offen |
+| Q1 | Die CI läuft nur für `main`. Die Branches der Phasen werden ohne CI-Lauf übernommen. Fehler zeigen sich erst danach. | CI und Sicherheitsprüfungen laufen bei jedem Push auf jeden Branch (Dependabot-Branches über ihren Pull Request). Übernahme in `main` erst nach grünem Lauf (Abschnitt 3, Schritt 6). | umgesetzt 04.12.2026 |
 | Q2 | Es gibt noch keine Release-Tags und keine abgelegten Nachweise je Release. | Beim ersten Release für den Betrieb: Tag, `docs/compliance/nachweise/`, Archivkopie (Abschnitt 5) | offen |
 | Q3 | Die Archivkopie und die Datensicherungen liegen nicht an einem zweiten Ort. | zusammen mit `toms.md` (Ablageort der Datensicherungen) lösen | offen |
 | Q4 | Keine Vertretung für den Anbieter | Vertretung benennen, die das Matching anhalten und Behörden informieren kann | offen |
