@@ -2501,7 +2501,9 @@ html.react-app .data-export .subtle-btn {
 .review-request-form textarea { width: 100%; font: inherit; font-size: 0.85rem; }
 .review-request-sent { margin-top: 8px; font-size: 0.8rem; }
 .review-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
-.review-item { border: 1px solid #e3e1ea; border-radius: 10px; padding: 12px 14px; background: #fff; }
+.review-item { border: 1px solid #e3e1ea; border-radius: 10px; padding: 12px 14px; background: #fff; color: #1f1b2e; }
+/* Weißer Eintrag auch in dunklen Kästen (z. B. "Deine Prüfanfragen" in .match-panel): Text und Links dunkel. */
+.review-item a { color: #4b2fa3; }
 .review-item-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .review-item-meta { font-size: 0.8rem; color: #5b5675; }
 .review-item-message { margin: 8px 0; white-space: pre-wrap; }
