@@ -47,7 +47,7 @@ möglich. Ausgleich:
 | h) | Beobachtung nach dem Inverkehrbringen (Art. 72) | `post-market-monitoring.md`, `monitoring_report.py` | Entwurf |
 | i) | Meldung schwerwiegender Vorfälle (Art. 73) | `vorfallmeldung.md` | Behörden offen |
 | j) | Kommunikation mit Behörden, Betreibern, Kunden und anderen Beteiligten | Abschnitt 7 | teilweise |
-| k) | Dokumentation und Aufzeichnungen | Abschnitt 5 | Lücke Q2, Q3 |
+| k) | Dokumentation und Aufzeichnungen | Abschnitt 5 | Lücke Q3; erstes Release offen (Q2) |
 | l) | Ressourcen, auch Versorgungssicherheit | Abschnitt 8 | teilweise |
 | m) | Verantwortlichkeiten | Abschnitt 1 | umgesetzt |
 
@@ -71,7 +71,18 @@ möglich. Ausgleich:
    sind und die CI für den letzten Commit des Branches grün ist (Push des
    Branches auf GitHub, dann CI und Sicherheitsprüfungen abwarten). Danach
    wird der Branch in `main` übernommen und das Release archiviert
-   (Abschnitt 5).
+   (Abschnitt 5) mit `release.ps1`:
+   - `.elease.ps1` prüft Branch, Arbeitsstand und die CI für den Commit,
+     führt Unit-Tests, Matching-Auswertung, Fairness und Red-Team im
+     App-Container aus und legt die Ergebnisse in
+     `docs/compliance/nachweise/release-JJJJ-MM-TT/` ab.
+   - Der Anbieter bewertet die Matching-Auswertung, trägt die Zeile im
+     Prüfprotokoll ein (`risikomanagement.md` Abschnitt 4), committet die
+     Nachweise und setzt den Tag. Dieser Commit ändert nur Nachweise und
+     Prüfprotokoll und darf direkt auf `main`.
+   - `.elease.ps1 -Archive` legt die verschlüsselte Archivkopie an.
+   - `.elease.ps1 -Probe` führt dieselben Prüfungen als Probelauf aus,
+     ohne Bedingungen an Git und CI und ohne Ablage in `docs/`.
 
 ## 4. Prüfungen
 
@@ -102,9 +113,9 @@ Eine notifizierte Stelle ist bei interner Kontrolle nicht beteiligt.
 | Was | Wo | Aufbewahrung |
 |---|---|---|
 | Compliance-Dokumente, Code, Testdaten, Änderungsgeschichte | Git-Repository (lokal und GitHub) | mindestens 10 Jahre nach dem letzten Inverkehrbringen |
-| Stand je Release | Git-Tag `release-JJJJ-MM-TT` | wie oben |
-| Nachweise je Release | `docs/compliance/nachweise/<release>/`: Ausgabe von `eval_matching.py` und `--fairness`, `run_red_team.py --json`, Zahl der Tests, Modellstand. Enthält nur Zahlen und IDs. | wie oben |
-| Archivkopie je Release | `git bundle` des Repositorys, mit `age` verschlüsselt wie die Datensicherungen, an einem zweiten Ort | wie oben |
+| Stand je Release | Git-Tag `release-JJJJ-MM-TT` (annotiert), auf dem Commit mit den Nachweisen | wie oben |
+| Nachweise je Release | `docs/compliance/nachweise/<release>/` (von `release.ps1`): `README.md` mit Commit, CI-Läufen, Image und Ergebnis; `tests.txt`, `matching.txt`, `fairness.txt`, `red_team.txt` und `red_team.json` (ohne Modellantworten), `summary.json` mit Versionen und Modellständen. Enthält nur Zahlen, IDs und Kurztexte der synthetischen Auswertungs-DB. | wie oben |
+| Archivkopie je Release | `release.ps1 -Archive`: `git bundle` des ganzen Repositorys, mit `age` verschlüsselt wie die Datensicherungen, nach `backups/releases/<release>.bundle.age`; danach an einen zweiten Ort (Q3) | wie oben |
 | EU-Konformitätserklärung | `konformitaet.md` bzw. unterschriebene Fassung im Archiv | wie oben |
 | Protokolle des Systems (Art. 19) | `ai_decision_log`, `access_log` | 183 Tage (`loeschkonzept.md`) |
 | Vorfallregister | außerhalb des Repositorys, weil es Personendaten enthalten kann (`vorfallmeldung.md` Abschnitt 5) | Ort und Frist offen |
@@ -165,7 +176,7 @@ Entscheidung hier fest.
 | # | Lücke | Maßnahme | Stand |
 |---|---|---|---|
 | Q1 | Die CI läuft nur für `main`. Die Branches der Phasen werden ohne CI-Lauf übernommen. Fehler zeigen sich erst danach. | CI und Sicherheitsprüfungen laufen bei jedem Push auf jeden Branch (Dependabot-Branches über ihren Pull Request). Übernahme in `main` erst nach grünem Lauf (Abschnitt 3, Schritt 6). | umgesetzt 04.12.2026 |
-| Q2 | Es gibt noch keine Release-Tags und keine abgelegten Nachweise je Release. | Beim ersten Release für den Betrieb: Tag, `docs/compliance/nachweise/`, Archivkopie (Abschnitt 5) | offen |
+| Q2 | Es gibt noch keine Release-Tags und keine abgelegten Nachweise je Release. | `release.ps1` legt Nachweise, Tag und Archivkopie an (Abschnitt 3, Schritt 6; Abschnitt 5). Probelauf am 04.12.2026 bestanden. Das erste Release mit Tag folgt beim Übergang in den Betrieb (`konformitaet.md` B5). | Werkzeug umgesetzt 04.12.2026; erstes Release offen |
 | Q3 | Die Archivkopie und die Datensicherungen liegen nicht an einem zweiten Ort. | zusammen mit `toms.md` (Ablageort der Datensicherungen) lösen | offen |
 | Q4 | Keine Vertretung für den Anbieter | Vertretung benennen, die das Matching anhalten und Behörden informieren kann | offen |
 | Q5 | Barrierefreiheit der Oberfläche nicht geprüft (Art. 16 l) | Prüfung nach WCAG 2.1 AA bzw. EN 301 549, Ergebnis hier eintragen | offen |

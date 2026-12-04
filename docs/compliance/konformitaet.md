@@ -69,7 +69,7 @@ Bewertung möglich.
 | B2 | Vertrag mit dem Modellanbieter (Auftragsverarbeitung, Drittlandübermittlung). Dokumentation des Modellanbieters nach Art. 53 Abs. 1 b liegt vor. | `auftragsverarbeiter.md` |
 | B3 | Hosting, TOMs, zweiter Ablageort für Datensicherungen und Archiv | `toms.md`, `qualitaetsmanagement.md` Q3 |
 | B4 | Rechtliche Prüfung von DSFA, Einstufung, Datenschutzerklärung und dieser Unterlagen | `docs/compliance/README.md` |
-| B5 | Erstes Release mit Tag, Nachweisen und Archivkopie | `qualitaetsmanagement.md` Q2 |
+| B5 | Erstes Release mit Tag, Nachweisen und Archivkopie (`release.ps1`) | `qualitaetsmanagement.md` Q2 |
 | B6 | Barrierefreiheit geprüft (Art. 16 l) | `qualitaetsmanagement.md` Q5 |
 | B7 | Zuständige Marktüberwachungsbehörde bekannt | `vorfallmeldung.md` |
 | B8 | Geltender Wortlaut der KI-Verordnung nach dem Digital Omnibus geprüft: Stichtag, Art. 4, Registrierung | `ki-risikoeinstufung.md`, Fristen |
