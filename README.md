@@ -1,4 +1,4 @@
-# stellenmarkt-su
+# stellenmarkt-susi
 
 Generative-AI-Testprojekt: ein Stellenmarkt mit React-Oberfläche (`frontend/`) und Flask-JSON-API (`api/`). Verwaltet Stellenanbieter, Stellen, Nutzer und Lebensläufe, gleicht Lebensläufe per Embedding mit Stellen ab und bietet einen KI-Assistenten auf der Startseite. Die Website ist noch im Aufbau.
 
