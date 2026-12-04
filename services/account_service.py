@@ -310,6 +310,7 @@ def export_account(user_id):
         "assistent_verlauf": _assistant_history(user),
         "assistent_anfragen": rows["assistant_requests"],
         "pruefanfragen": rows["review_requests"],
+        "meldungen_stellenanzeigen": rows.get("job_reports", []),
         "protokolle": _own_log_entries(user_id),
         "fehlgeschlagene_anmeldungen": failures,
     }

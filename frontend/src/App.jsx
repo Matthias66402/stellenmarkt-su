@@ -135,6 +135,17 @@ export default function App() {
                     )}
                     {user?.role === 'admin' && (
                         <Link
+                            to="/reports"
+                            className={navClass(
+                                location.pathname.startsWith('/reports'),
+                            )}
+                        >
+                            <i className="fa-solid fa-flag text-[#76A250]" />{' '}
+                            Meldungen
+                        </Link>
+                    )}
+                    {user?.role === 'admin' && (
+                        <Link
                             to="/ai-logs"
                             className={navClass(
                                 location.pathname.startsWith('/ai-logs'),

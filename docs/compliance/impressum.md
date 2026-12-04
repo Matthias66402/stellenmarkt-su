@@ -35,7 +35,7 @@ verfügbar sein. Umgesetzt ist das über den Footer-Link auf jeder Seite.
 | Angabe | Grundlage | Stand |
 |---|---|---|
 | **Kontaktstelle für Behörden und für Nutzer:innen** | DSA Art. 11, 12. Die Plattform speichert Stellenanzeigen und Lebensläufe im Auftrag der Nutzer:innen und ist damit ein Hostingdienst. | umgesetzt 04.12.2026 (I2): Abschnitt „Kontaktstelle nach dem Digital Services Act“ mit E-Mail, Telefon, Sprachen Deutsch und Englisch |
-| **Meldeweg für rechtswidrige Inhalte** | DSA Art. 16, 17. Ein Beispiel ist eine Stellenanzeige, die gegen das AGG verstößt (§ 11 AGG, etwa „nur bis 35 Jahre“). | fehlt (I3). Vorschlag: „Anzeige melden“ an jeder Stelle, Bearbeitung durch die Administration, Begründung an den Stellenanbieter |
+| **Meldeweg für rechtswidrige Inhalte** | DSA Art. 16, 17. Ein Beispiel ist eine Stellenanzeige, die gegen das AGG verstößt (§ 11 AGG, etwa „nur bis 35 Jahre“). | umgesetzt 04.12.2026 (I3), siehe Abschnitt 4a |
 | Verantwortlich für journalistisch-redaktionelle Inhalte | § 18 Abs. 2 MStV | Die Seite nennt „Verantwortlich für den Inhalt“. Pflicht ist das nur bei journalistisch-redaktionellen Inhalten, die die Plattform nicht hat. Die Angabe schadet nicht, kann aber entfallen. |
 | Haftung für Stellenangebote | – | Die Seite nennt die Stellenanbieter als verantwortlich. Das ist ein Hinweis; die Haftung ergibt sich aus dem DSA (Art. 6). |
 | Verbraucherstreitbeilegung | § 36 VSBG | Pflicht erst ab mehr als 10 Beschäftigten. Entfällt derzeit. |
@@ -48,9 +48,33 @@ verfügbar sein. Umgesetzt ist das über den Footer-Link auf jeder Seite.
 |---|---|---|---|
 | I1 | Kein zweiter schneller Kontaktweg neben der E-Mail | Entscheidung 04.12.2026: `LEGAL_PHONE` ist Pflichtangabe (`api/legal.py`); fehlt sie, zeigt die Seite einen Platzhalter und die App warnt beim Start | **umgesetzt** |
 | I2 | Keine Kontaktstelle nach DSA Art. 11, 12 | Abschnitt auf `/impressum` | **umgesetzt** 04.12.2026 |
-| I3 | Kein Meldeweg für rechtswidrige Stellenanzeigen (DSA Art. 16, 17) | Funktion „Anzeige melden“ mit Bearbeitung in der Administration, ähnlich `/reviews` | geplant als eigener Schritt (Entscheidung 04.12.2026) |
+| I3 | Kein Meldeweg für rechtswidrige Stellenanzeigen (DSA Art. 16, 17) | „Anzeige melden“ an jeder Stelle, Bearbeitung auf `/reports` (Abschnitt 4a) | **umgesetzt** 04.12.2026 |
 | I4 | Unklar, ob der Betrieb als private Arbeitsvermittlung gilt und eine Anzeige oder Erlaubnis braucht. Das ist zum Beispiel der Fall, wenn Bewerber:innen Vergütungen zahlen (§ 296 SGB III). Derzeit ist die Plattform für sie kostenlos. | bei der rechtlichen Prüfung klären (B4) | offen |
 | I5 | Die `LEGAL_*`-Werte sind in der Testinstallation gesetzt (Betreiber, Anschrift, E-Mail, Telefon, USt-ID, Hosting; kein Register, keine DSB-Angabe). Ob sie für den Betrieb gelten, ist nicht bestätigt. | vor dem Betrieb bestätigen und in der `.env` des Servers eintragen (B1) | offen |
+
+## 4a. Melde- und Abhilfeverfahren (DSA Art. 16, 17)
+
+| Anforderung | Umsetzung |
+|---|---|
+| Art. 16 Abs. 1: leicht zugänglich, elektronisch | „Anzeige melden“ in der Leseansicht jeder Stelle (`JobReportForm.jsx`), auch ohne Konto |
+| Art. 16 Abs. 2 a–d: Begründung, genaue Fundstelle, Name und E-Mail, Erklärung des guten Glaubens | Grund (Diskriminierung, Betrug, Persönlichkeitsrecht, Sonstiges), Freitext 10–2000 Zeichen, Stellennummer automatisch, Name und E-Mail (angemeldet aus dem Konto), Pflicht-Checkbox |
+| Art. 16 Abs. 4: Eingangsbestätigung | per E-Mail, wenn SMTP eingerichtet ist; sonst Nummer und Hinweis auf dem Bildschirm |
+| Art. 16 Abs. 5, 6: zügige, sorgfältige, nicht willkürliche Entscheidung; Hinweis auf automatische Mittel | Entscheidung nur durch Admins auf `/reports`, mit Pflichtbegründung, ohne automatische Mittel; Mitteilung an die meldende Person |
+| Art. 17: Begründung an den betroffenen Stellenanbieter | bei Entfernung: Art der Maßnahme, Anlass, Sachverhalt, keine automatischen Mittel, Rechtsgrundlage, Rechtsbehelf (Widerspruch per Antwort, Rechtsweg). Name und E-Mail der meldenden Person erfährt der Stellenanbieter nicht. |
+| Ohne SMTP | `/reports` zeigt nach der Entscheidung beide Texte und die Empfänger zum Verschicken von Hand. Ob per E-Mail informiert wurde, steht an der Meldung. |
+| Schutz vor Flut | höchstens 5 Meldungen je E-Mail-Adresse und Tag |
+| Aufbewahrung | 365 Tage nach der Entscheidung (`loeschkonzept.md` 13c, `verarbeitungsverzeichnis.md` V15) |
+
+Nicht umgesetzt, weil Kleinst- und Kleinunternehmen davon ausgenommen sind
+(Art. 19): internes Beschwerdemanagement (Art. 20), außergerichtliche
+Streitbeilegung (Art. 21), Transparenzberichte (Art. 15, 24). Bei Verdacht
+auf eine Straftat, die Leben oder Sicherheit bedroht, informiert der Anbieter
+die Strafverfolgungsbehörden (Art. 18). Das gehört in `vorfallmeldung.md`.
+
+Live geprüft am 04.12.2026 im Container: Meldung ohne Konto, Liste und
+Entscheidung „bleibt“ als Admin, zweite Entscheidung abgewiesen (409). Der
+Testeintrag ist gelöscht. Die Entfernung ist mit Unit-Tests geprüft
+(`tests/test_job_reports.py`).
 
 ## 5. Wann die Seite geändert wird
 

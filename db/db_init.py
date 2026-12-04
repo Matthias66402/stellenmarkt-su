@@ -444,6 +444,33 @@ def init_db():
             """)
             cur.execute("CREATE INDEX IF NOT EXISTS review_requests_status_idx ON review_requests (status, created_at)")
 
+            # Meldungen rechtswidriger Stellenanzeigen (DSA Art. 16, 17),
+            # models/job_report.py. Stellentitel/-anbieter als Kopie, weil die
+            # Stelle nach dem Entfernen endgültig gelöscht wird.
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS job_reports (
+                    id SERIAL PRIMARY KEY,
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    job_id INT REFERENCES jobs(id) ON DELETE SET NULL,
+                    job_position VARCHAR(300) NOT NULL,
+                    customer_id INT REFERENCES customers(id) ON DELETE SET NULL,
+                    customer_name VARCHAR(255),
+                    reason VARCHAR(30) NOT NULL,
+                    message TEXT NOT NULL,
+                    reporter_name VARCHAR(200) NOT NULL,
+                    reporter_email VARCHAR(255) NOT NULL,
+                    reporter_user_id INT REFERENCES users(id) ON DELETE SET NULL,
+                    status VARCHAR(20) NOT NULL DEFAULT 'open',
+                    decision VARCHAR(20),
+                    decision_reason TEXT,
+                    handled_at TIMESTAMP,
+                    handled_by INT REFERENCES users(id) ON DELETE SET NULL,
+                    reporter_notified BOOLEAN NOT NULL DEFAULT FALSE,
+                    customer_notified BOOLEAN NOT NULL DEFAULT FALSE
+                )
+            """)
+            cur.execute("CREATE INDEX IF NOT EXISTS job_reports_status_idx ON job_reports (status, created_at)")
+
             # Protokolle des Matchings (KI-Verordnung Art. 12/19/26), models/ai_log.py.
             # Nur IDs und Werte, keine Namen/Texte; Aufbewahrung AI_LOG_RETENTION_DAYS.
             cur.execute("""

@@ -35,11 +35,12 @@ class RetentionTest(unittest.TestCase):
             mock.patch.object(retention.mailer, "configured", return_value=True),
             mock.patch.object(retention.db, "purge_deleted_jobs", return_value=(3, 1, ["/joboffers/a.pdf"])),
             mock.patch.object(retention, "_delete_job_files", return_value=2),
+            mock.patch.object(retention.db, "purge_job_reports", return_value=6),
         ]
         (self.purge, self.files, self.inactive, self.mark, _now, self.guard_purge, self.login_purge,
          self.ai_log_purge,
          self.delete, self.send,
-         self.smtp_ok, self.job_purge, self.job_files) = [p.start() for p in patches]
+         self.smtp_ok, self.job_purge, self.job_files, self.report_purge) = [p.start() for p in patches]
         for p in patches:
             self.addCleanup(p.stop)
 
@@ -54,8 +55,10 @@ class RetentionTest(unittest.TestCase):
         self.assertEqual(summary, {"resumes_purged": 2, "cover_letters_purged": 1, "files_deleted": 1,
                                    "jobs_purged": 3, "customers_purged": 1, "job_files_deleted": 2,
                                    "guard_logs_purged": 5, "login_failures_purged": 3,
-                                   "ai_logs_purged": 4, "access_logs_purged": 1,
+                                   "ai_logs_purged": 4, "access_logs_purged": 1, "job_reports_purged": 6,
                                    "warned": 0, "accounts_deleted": 0})
+        # Entschiedene Meldungen von Stellenanzeigen: JOB_REPORT_RETENTION_DAYS, Standard 365.
+        self.report_purge.assert_called_once_with(timedelta(days=365))
         # Fristen der Datenschutzerklärung: Missbrauchsschutz 2 Tage, Login-Fehlversuche 1 Tag.
         self.guard_purge.assert_called_once_with("NOW")
         self.login_purge.assert_called_once_with()

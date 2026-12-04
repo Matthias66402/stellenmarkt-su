@@ -2408,6 +2408,31 @@ html.react-app .pdf-viewer-page-nav input {
     list-style: disc;
 }
 
+/* Anzeige melden (DSA Art. 16) und Texte zum Verschicken von Hand auf /reports */
+.job-report-toggle {
+    margin-top: 0.75rem;
+}
+
+.job-report-intro {
+    font-size: 0.875rem;
+    color: #4b5563;
+}
+
+.job-report-manual {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border-left: 4px solid #d97706;
+    background: #fffbeb;
+    border-radius: 4px;
+}
+
+.job-report-manual pre {
+    white-space: pre-wrap;
+    font-family: inherit;
+    font-size: 0.875rem;
+    margin: 0.25rem 0 0.75rem;
+}
+
 /* Widerspruchsrecht getrennt und hervorgehoben (Art. 21 Abs. 4 DSGVO) */
 .legal-objection {
     margin-top: 1rem;

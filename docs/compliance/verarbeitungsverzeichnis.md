@@ -277,3 +277,17 @@ Stand: 03.12.2026 · Phase 4, Schritt 2 des Sicherheitsplans · **Entwurf, recht
 - **Frist:** Warnung wird mit der nächsten Nutzung bzw. der Löschung entfernt.
 - **Code:** `services/retention.py`, `services/mailer.py`
 - **Hinweis:** Erst aktiv, wenn `INACTIVE_ACCOUNT_MONTHS` > 0 und SMTP konfiguriert ist.
+
+## V15 Meldungen rechtswidriger Stellenanzeigen
+
+- **Zweck:** Melde- und Abhilfeverfahren nach dem Digital Services Act (Art. 16, 17): Meldungen entgegennehmen, prüfen, entscheiden, Beteiligte informieren.
+- **Rechtsgrundlage:** Art. 6 Abs. 1 c in Verbindung mit Art. 16, 17 Verordnung (EU) 2022/2065.
+- **Betroffene:** meldende Personen (auch ohne Konto), Stellenanbieter und ihre Konten.
+- **Daten:**
+  - Name und E-Mail der meldenden Person, ihr Konto, wenn sie angemeldet war
+  - Stelle (Nummer, Titel, Stellenanbieter als Kopie), Grund, Begründung
+  - Entscheidung, Begründung, bearbeitende Person, ob per E-Mail informiert wurde
+- **Empfänger:** Administration, Hosting, E-Mail-Versand (SMTP, wenn eingerichtet). Der Stellenanbieter erhält bei einer Entfernung die Begründung, aber nicht Name und E-Mail der meldenden Person.
+- **Drittland:** nein.
+- **Frist:** offene Meldungen bis zur Entscheidung, danach 365 Tage (`JOB_REPORT_RETENTION_DAYS`). Bei Kontolöschung wird nur der Bezug zum Konto entfernt.
+- **Code:** `api/job_reports.py`, `models/job_report.py`

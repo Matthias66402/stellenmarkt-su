@@ -107,6 +107,7 @@ export function PrivacyPage() {
         deleted_retention_days: 30,
         inactive_account_months: 0,
         inactive_warning_days: 30,
+        job_report_retention_days: 365,
     }
     // KI-Anbieter wie konfiguriert (api/legal.py ai_settings): EU-Endpunkt von
     // OpenAI, Groq vorhanden und ob auch für Admins/Stellenanbieter.
@@ -233,6 +234,19 @@ export function PrivacyPage() {
                     Ob das Matching zuverlässig und ohne Benachteiligung arbeitet, prüfen
                     wir vor jeder Änderung mit erfundenen Testdaten in einer getrennten
                     Datenbank. Deine Lebensläufe und Profile nutzen wir dafür nicht.
+                </p>
+                <h3>Meldungen von Stellenanzeigen</h3>
+                <p>
+                    Meldest du eine Stellenanzeige als rechtswidrig („Anzeige melden“),
+                    speichern wir deinen Namen, deine E-Mail-Adresse, bei Anmeldung dein
+                    Konto, die Stelle, Grund und Begründung sowie unsere Entscheidung. Wir
+                    nutzen das, um die Meldung zu prüfen und dich über Eingang und
+                    Ergebnis zu informieren. Wird die Anzeige entfernt, erhält der
+                    Stellenanbieter eine Begründung, aber nicht deinen Namen und deine
+                    E-Mail-Adresse. Rechtsgrundlage: Art. 6 Abs. 1 lit. c DSGVO mit Art. 16
+                    und 17 des Digital Services Act. Wir löschen die Meldung{' '}
+                    {retention.job_report_retention_days ?? 365} Tage nach der
+                    Entscheidung.
                 </p>
                 <h3>Server-Protokolle</h3>
                 <p>

@@ -111,6 +111,15 @@ verloren oder wurden zerstört.
   Schlüssel.
 - Ein KI-Anbieter meldet einen Abfluss.
 
+## 4a. Verdacht auf schwere Straftaten (Art. 18 DSA)
+
+Erfährt der Anbieter, etwa über eine Meldung auf `/reports`
+(`impressum.md` Abschnitt 4a), von Hinweisen auf eine Straftat, die Leben
+oder Sicherheit von Personen bedroht, informiert er unverzüglich die
+Strafverfolgungsbehörden. Ein Beispiel wäre eine Stellenanzeige als Köder
+für Menschenhandel. Zuständig ist die Behörde des betroffenen Mitgliedstaats,
+sonst die am Sitz des Anbieters. Der Fall kommt ins Vorfallregister.
+
 ## 5. Vorfallregister
 
 Jeder Vorfall wird mit diesen Angaben festgehalten, auch wenn er nicht

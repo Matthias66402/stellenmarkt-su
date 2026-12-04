@@ -45,7 +45,7 @@ Seitenstand: `STAND = '04.12.2026'` in `LegalPages.jsx`.
 |---|---|
 | Verantwortlicher, Kontakt, DSB, Hosting | `LEGAL_*` |
 | Verarbeitungsort OpenAI (EU oder USA), Groq ja/nein und für wen | `OPENAI_BASE_URL`, `GROQ_API_KEY`, `GROQ_FOR_PERSONAL_DATA` |
-| Frist für gelöschte Einträge, Löschung inaktiver Konten | `services/retention.py` (`DELETED_RETENTION_DAYS`, `INACTIVE_ACCOUNT_MONTHS`, …) |
+| Frist für gelöschte Einträge, Löschung inaktiver Konten, Meldungen von Stellenanzeigen | `services/retention.py` (`DELETED_RETENTION_DAYS`, `INACTIVE_ACCOUNT_MONTHS`, `JOB_REPORT_RETENTION_DAYS`, …) |
 | Ablauf der Sitzung | `SESSION_LIFETIME_HOURS` |
 | Aufbewahrung der KI- und Zugriffsprotokolle | `services/ai_log.py` (183 Tage) |
 
@@ -87,4 +87,4 @@ eingebaut.
 |---|---|
 | 02.12.2026 | Erste Fassung (Phase 0, Schritt 7); Kontolöschung (Phase 1, Schritt 1) |
 | 03.12.2026 | Löschfristen und Export, Pseudonymisierung, KI-Anbieter, § 25 TDDDG, KI-Protokolle, Prüfantrag, KI-Kennzeichnung (Phasen 1 und 2) |
-| 04.12.2026 | Befunde P2–P6, P8, P10: Pflichtangaben, Logik und Tragweite des Matchings, Prüfung nur mit Testdaten, Widerspruchsrecht getrennt, Abschnitt 9 für Stellenanbieter |
+| 04.12.2026 | Befunde P2–P6, P8, P10: Pflichtangaben, Logik und Tragweite des Matchings, Prüfung nur mit Testdaten, Widerspruchsrecht getrennt, Abschnitt 9 für Stellenanbieter; Meldungen von Stellenanzeigen (DSA, Abschnitt 3) |

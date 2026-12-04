@@ -19,6 +19,7 @@ import CoverLetterPanel from '../components/CoverLetterPanel'
 import { formatDate, jobStatus } from '../components/JobTable'
 import { useConfirm } from '../components/ConfirmProvider'
 import MatchDisclaimer from '../components/MatchDisclaimer'
+import JobReportForm from '../components/JobReportForm'
 
 export default function JobEditPage() {
     const { user } = useOutletContext()
@@ -243,6 +244,7 @@ export default function JobEditPage() {
                                     <label>Gültig bis</label>
                                     <p>{formatDate(job.valid_until)}</p>
                                 </div>
+                                <JobReportForm jobId={job.id} user={user} />
                             </div>
                         )}
                     </section>

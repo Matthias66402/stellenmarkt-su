@@ -64,6 +64,9 @@ def settings():
         "deleted_retention_days": _int_env("DELETED_RETENTION_DAYS", 30) or 30,
         "inactive_account_months": _int_env("INACTIVE_ACCOUNT_MONTHS", 0),
         "inactive_warning_days": _int_env("INACTIVE_WARNING_DAYS", 30) or 30,
+        # Entschiedene Meldungen von Stellenanzeigen (DSA, api/job_reports.py):
+        # so lange nach der Entscheidung, für Widersprüche und Nachfragen.
+        "job_report_retention_days": _int_env("JOB_REPORT_RETENTION_DAYS", 365) or 365,
     }
 
 
@@ -164,6 +167,7 @@ def run_retention(dry_run=False):
         # KI- und Zugriffsprotokolle: AI_LOG_RETENTION_DAYS, mindestens 6 Monate.
         from services.ai_log import retention as ai_log_retention
         summary["ai_logs_purged"], summary["access_logs_purged"] = db.purge_ai_logs(ai_log_retention())
+        summary["job_reports_purged"] = db.purge_job_reports(timedelta(days=cfg["job_report_retention_days"]))
     summary.update(_handle_inactive(cfg, dry_run))
     return summary
 

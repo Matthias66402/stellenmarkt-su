@@ -12,6 +12,7 @@ from models.match_explanation import MatchExplanation
 from models.resume import Resume
 from models.retention import UserActivity
 from models.review_request import ReviewRequest
+from models.job_report import JobReport
 from models.user import User
 
 
@@ -68,6 +69,9 @@ def export_user_rows(user_id):
                                    .order_by(AssistantRequest.id)).all()
         reviews = session.scalars(select(ReviewRequest).where(ReviewRequest.user_id == user_id)
                                   .order_by(ReviewRequest.id)).all()
+        # Eigene Meldungen von Stellenanzeigen (nur solche, die angemeldet abgegeben wurden).
+        job_reports = session.scalars(select(JobReport).where(JobReport.reporter_user_id == user_id)
+                                      .order_by(JobReport.id)).all()
         # Stellentitel, damit Begründungen und Anschreiben lesbar sind.
         job_ids = ({e.job_id for e in explanations}
                    | {letter.job_id for letter in letters}
@@ -85,6 +89,7 @@ def export_user_rows(user_id):
             "assistant_requests": [to_dict(r) for r in requests],
             # handled_by (ID eines Admins) bleibt drin - Name/E-Mail des Admins nicht.
             "review_requests": [to_dict(r) for r in reviews],
+            "job_reports": [{k: v for k, v in to_dict(r).items() if k != "handled_by"} for r in job_reports],
             "job_positions": positions,
         }
 
