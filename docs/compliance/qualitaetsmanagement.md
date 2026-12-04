@@ -1,4 +1,4 @@
-# Qualitätsmanagementsystem (Art. 17, 18 KI-Verordnung)
+    # Qualitätsmanagementsystem (Art. 17, 18 KI-Verordnung)
 
 Stand: 04.12.2026 · Phase 4 des Sicherheitsplans · **Entwurf, rechtlich ungeprüft**
 

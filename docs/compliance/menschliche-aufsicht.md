@@ -67,7 +67,7 @@ Checkbox vor der ersten Nutzung.
   das Matching bis zur Antwort nicht weiter genutzt.
 - Die Beschäftigtenvertretung wird vor der Nutzung informiert (Art. 26 Abs. 7).
 - Die Kompetenz der eingesetzten Personen sichern (Art. 4, Art. 26 Abs. 2).
-  Eine Schulungsunterlage folgt (`ki-kompetenz.md`).
+  Lernziele, Beispiele und Selbsttest stehen in `ki-kompetenz.md` Abschnitt 3.
 
 ## 5. Grenzen und offene Punkte
 

@@ -24,7 +24,7 @@ in `docs/compliance/` bauen auf diesem Ergebnis auf.
 
 | Pflichten | gelten ab | Stand hier |
 |---|---|---|
-| Verbotene Praktiken (Art. 5), KI-Kompetenz (Art. 4) | 02.02.2025 | Art. 5: keine verbotene Praktik (siehe unten). Art. 4: Schulungsunterlage fehlt (`ki-kompetenz.md`). |
+| Verbotene Praktiken (Art. 5), KI-Kompetenz (Art. 4) | 02.02.2025 | Art. 5: keine verbotene Praktik (siehe unten). Art. 4: Schulungsunterlage und Nachweis in `ki-kompetenz.md` (Entwurf 04.12.2026). |
 | Transparenz (Art. 50) | 02.08.2026 | umgesetzt (Phase 2, Schritt 1) |
 | Hochrisiko-Pflichten für Anhang-III-Systeme (Art. 8–27, 43, 47–49) | **02.12.2027** (vorher 02.08.2026) | teilweise umgesetzt, siehe Tabelle unten |
 | Beobachtung nach dem Inverkehrbringen, Meldung schwerwiegender Vorfälle (Art. 72, 73) | mit den Hochrisiko-Pflichten | offen |
@@ -126,7 +126,7 @@ Hinweise zu den Stellenanbietern:
 | Pflicht der Stellenanbieter | Unterstützung durch die Plattform |
 |---|---|
 | Nutzung gemäß Gebrauchsanweisung (Abs. 1) | `/ki-anleitung`. Ohne Bestätigung gibt es keine Kandidatendaten. |
-| Menschliche Aufsicht durch kompetente Personen (Abs. 2) | Pflicht wird in der Anleitung genannt. Schulungsunterlage folgt (`ki-kompetenz.md`). |
+| Menschliche Aufsicht durch kompetente Personen (Abs. 2) | Pflicht wird in der Anleitung genannt. Lernziele, Beispiele und Selbsttest in `ki-kompetenz.md` Abschnitt 3. |
 | Protokolle mindestens 6 Monate aufbewahren (Abs. 6) | Die Plattform führt die Protokolle für alle Betreiber, 183 Tage. |
 | Beschäftigtenvertretung informieren (Abs. 7) | Pflicht wird in der Anleitung genannt. |
 | Datenschutz-Folgenabschätzung (Abs. 9) | Gebrauchsanweisung und `dsfa.md` liefern die Angaben zum System. |
