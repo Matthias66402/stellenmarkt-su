@@ -130,5 +130,20 @@ services:
       frontend:
         condition: service_started
 
+  # Nur für die lokale Entwicklung: fängt alle E-Mails der App ab (nichts wird
+  # zugestellt) und zeigt sie unter http://localhost:8025. Startet nur mit dem
+  # Profil "mail": docker compose --profile mail up -d (oder COMPOSE_PROFILES=mail
+  # in der lokalen .env). In der .env: SMTP_HOST=mailpit, SMTP_PORT=1025,
+  # SMTP_STARTTLS=0, SMTP_FROM=...; SMTP_USER/SMTP_PASSWORD leer. Port 1025
+  # (SMTP) ist nur im Docker-Netz erreichbar, die Weboberfläche nur auf diesem
+  # Rechner. Im Betrieb einen echten SMTP-Server eintragen, nicht Mailpit.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: stellenmarkt_mailpit
+    restart: unless-stopped
+    profiles: ["mail"]
+    ports:
+      - "127.0.0.1:8025:8025"
+
 volumes:
   aiproject_postgres_data:

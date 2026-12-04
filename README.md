@@ -1,4 +1,4 @@
-# stellenmarkt-susi
+# stellenmarkt-su
 
 Generative-AI-Testprojekt: ein Stellenmarkt mit React-Oberfläche (`frontend/`) und Flask-JSON-API (`api/`). Verwaltet Stellenanbieter, Stellen, Nutzer und Lebensläufe, gleicht Lebensläufe per Embedding mit Stellen ab und bietet einen KI-Assistenten auf der Startseite. Die Website ist noch im Aufbau.
 
@@ -37,9 +37,11 @@ Startet App, PostgreSQL, Vite und den TLS-Proxy (HAProxy).
 | `https://localhost:8444` | **Oberfläche** über den Proxy. Selbstsigniertes Zertifikat (Service `certgen`, `proxy/certs/`), Browser-Warnung einmal bestätigen |
 | `http://localhost:5174` | Vite direkt, ohne TLS-Fingerprint |
 | `http://localhost:5004` | JSON-API und Swagger (nur Entwicklung) |
+| `http://localhost:8025` | Mailpit: alle E-Mails der App, nur mit Profil `mail` (siehe unten) |
 
 - **Daten:** DB im Volume `stellenmarkt-su_aiproject_postgres_data`, Dateien unter `./data`.
 - **Code-Änderungen** übernimmt der Flask-Reloader (Quellordner sind gemountet, `tests/` nicht). `.env`-Änderungen: `docker compose up -d app`. `requirements.txt`/`Dockerfile`: `docker compose up -d --build app`.
+- **E-Mails lokal testen** (nur Entwicklung): Der Dienst `mailpit` fängt alle E-Mails ab, nichts wird zugestellt, auch nicht an echte Adressen von Testkonten. In der `.env` `COMPOSE_PROFILES=mail`, `SMTP_HOST=mailpit`, `SMTP_PORT=1025`, `SMTP_STARTTLS=0` und `SMTP_FROM` setzen (Vorlage in `.env.example`), dann `docker compose up -d mailpit app`. Ohne `COMPOSE_PROFILES` in der `.env`: `docker compose --profile mail up -d`. Die E-Mails (Prüfanfragen, Meldungen von Stellenanzeigen, Warnung vor der Löschung inaktiver Konten) stehen unter `http://localhost:8025`. Mit SMTP läuft auch die Löschung inaktiver Konten, wenn `INACTIVE_ACCOUNT_MONTHS` > 0 ist. Im Betrieb (`docker-compose.prod.yml`) startet Mailpit nicht; dort einen echten SMTP-Server eintragen.
 
 ### Betrieb
 
