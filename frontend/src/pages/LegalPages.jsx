@@ -42,12 +42,8 @@ function Operator({ legal }) {
             <Value legal={legal} field="zip_city" envName="LEGAL_ZIP_CITY" />
             <br />
             E-Mail: <Value legal={legal} field="email" envName="LEGAL_EMAIL" />
-            {legal?.phone && (
-                <>
-                    <br />
-                    Telefon: {legal.phone}
-                </>
-            )}
+            <br />
+            Telefon: <Value legal={legal} field="phone" envName="LEGAL_PHONE" />
         </p>
     )
 }
@@ -81,6 +77,17 @@ export function ImprintPage() {
                     )}
                     , Anschrift wie oben.
                 </p>
+                <h2>Kontaktstelle nach dem Digital Services Act</h2>
+                <p>
+                    Zentrale Kontaktstelle für Behörden der Mitgliedstaaten, die
+                    EU-Kommission und das Gremium für digitale Dienste (Art. 11 DSA) sowie
+                    für Nutzer:innen (Art. 12 DSA):{' '}
+                    <Value legal={legal} field="email" envName="LEGAL_EMAIL" />, Telefon{' '}
+                    <Value legal={legal} field="phone" envName="LEGAL_PHONE" />. Sprachen:
+                    Deutsch und Englisch. Du kannst uns direkt erreichen; eine
+                    automatische Bearbeitung findet nicht statt.
+                </p>
+
                 <h2>Stellenangebote</h2>
                 <p>
                     Für Inhalt und Richtigkeit der Stellenangebote sind die jeweiligen

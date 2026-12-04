@@ -73,7 +73,7 @@ Unter Windows startet die App lokal nicht, weil WeasyPrint GTK/Pango/Cairo brauc
 | `LANGFUSE_PUBLIC_KEY` / `LANGFUSE_SECRET_KEY` / `LANGFUSE_BASE_URL` | Optional, ohne Keys kein Tracing. Dazu `LANGFUSE_TRACING_ENVIRONMENT`, `LANGFUSE_RELEASE` |
 | `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASSWORD` | PostgreSQL |
 | `SECRET_KEY` | Flask-Session-Secret |
-| `LEGAL_*` | Betreiberangaben für Impressum und Datenschutzerklärung (`api/legal.py`): Pflicht `LEGAL_OPERATOR`, `LEGAL_STREET`, `LEGAL_ZIP_CITY`, `LEGAL_EMAIL`, optional Vertretung, Telefon, Register, USt-ID, Datenschutzbeauftragte:r, Hosting. Fehlende Pflichtangaben erscheinen als Platzhalter, im Betrieb warnt die App beim Start |
+| `LEGAL_*` | Betreiberangaben für Impressum und Datenschutzerklärung (`api/legal.py`): Pflicht `LEGAL_OPERATOR`, `LEGAL_STREET`, `LEGAL_ZIP_CITY`, `LEGAL_EMAIL`, `LEGAL_PHONE` (zweiter Kontaktweg, § 5 DDG; zugleich DSA-Kontaktstelle), optional Vertretung, Register, USt-ID, Datenschutzbeauftragte:r, Hosting. Fehlende Pflichtangaben erscheinen als Platzhalter, im Betrieb warnt die App beim Start |
 | `SESSION_COOKIE_SECURE` / `SESSION_LIFETIME_HOURS` | Optional. Cookie nur über HTTPS (Standard: im Betrieb ja, bei `FLASK_DEBUG=1` nein); Ablauf der Login-Sitzung ohne Aktivität (Standard 8) |
 | `PROXY_SHARED_SECRET` | Geheimnis zwischen TLS-Proxy und Flask (`python -c "import secrets;print(secrets.token_hex(32))"`). Ohne Wert werden TLS-Fingerprint und `X-Forwarded-For` ignoriert |
 | `FLASK_DEBUG` | `1` (Standard) = Entwicklungsserver mit Debugger, **nie öffentlich** (Debugger erlaubt Codeausführung). `0` = gunicorn |

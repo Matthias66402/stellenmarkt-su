@@ -14,7 +14,9 @@ LEGAL_FIELDS = {
     "street": ("LEGAL_STREET", True),
     "zip_city": ("LEGAL_ZIP_CITY", True),
     "email": ("LEGAL_EMAIL", True),
-    "phone": ("LEGAL_PHONE", False),
+    # Pflicht: zweiter schneller Kontaktweg neben der E-Mail (§ 5 Abs. 1 Nr. 2 DDG,
+    # EuGH C-298/07; docs/compliance/impressum.md I1).
+    "phone": ("LEGAL_PHONE", True),
     "register": ("LEGAL_REGISTER", False),            # z.B. "Amtsgericht Oldenburg, HRB 12345"
     "vat_id": ("LEGAL_VAT_ID", False),
     "dpo": ("LEGAL_DPO", False),                      # Datenschutzbeauftragte:r (Name + Kontakt), falls benannt
