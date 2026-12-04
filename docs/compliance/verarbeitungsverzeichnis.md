@@ -143,7 +143,7 @@ Stand: 03.12.2026 · Phase 4, Schritt 2 des Sicherheitsplans · **Entwurf, recht
 
 - **Zweck:** Fragen zur Website und zu Stellen beantworten, Personensuche für
   Stellenanbieter, Gesprächsverlauf für Rückfragen.
-- **Rechtsgrundlage:** Art. 6 Abs. 1 b bzw. f.
+- **Rechtsgrundlage:** mit Konto Art. 6 Abs. 1 b, ohne Konto Art. 6 Abs. 1 f.
 - **Betroffene:** Besucher:innen, alle Rollen, in Antworten genannte Bewerber:innen (V3).
 - **Daten:**
   - Fragen und Antworten (letzte 20 Nachrichten)

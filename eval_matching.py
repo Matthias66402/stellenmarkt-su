@@ -2,8 +2,10 @@
 eval/matching_labels.json: Ähnlichkeit aller Paare aus Stelle und allgemeiner
 Lebenslauf-Version (nicht gelöscht, mit Embedding), Trefferquote je Schwelle,
 beste Schwelle im Vergleich zu MIN_MATCH_SIMILARITY und Ausreißer. Liest nur,
-ändert nichts. Nach Änderungen am Profil-Prompt (PROFILE_VERSION in
-services/match_profile_service.py) und dem Backfill ausführen, z.B. via:
+ändert nichts - und nur in der Auswertungs-DB (services/eval_db.py, angelegt
+mit create_eval_db.py), nie in der Datenbank des Betriebs. Nach Änderungen am
+Profil-Prompt (PROFILE_VERSION in services/match_profile_service.py) und
+backfill_embeddings.py --eval ausführen, z.B. via:
     docker compose exec app python eval_matching.py
 
 Mit --fairness stattdessen die Fairness-Auswertung (KI-Verordnung Art. 10/15,
@@ -25,6 +27,7 @@ import sys
 from dotenv import load_dotenv
 
 import db
+from services import eval_db
 
 load_dotenv()
 
@@ -82,6 +85,8 @@ def _fmt(pair):
 
 
 def main():
+    name = eval_db.use_eval_db()
+    print(f"Auswertungs-DB: {name}")
     with open(LABELS_FILE, encoding="utf-8") as f:
         labels = json.load(f)
     groups, unknown_jobs, unknown_resumes = classify(load_pairs(), labels)

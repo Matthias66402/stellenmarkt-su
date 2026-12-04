@@ -109,7 +109,8 @@ Aufruf hinzu. Die Ähnlichkeit rechnet die Datenbank.
   dazu ist abzulegen (`auftragsverarbeiter.md`, Punkt 7).
 - **Kalibrier- und Testdaten** (Art. 10 Abs. 6):
   - `eval/matching_labels.json`: fachliche Einordnung von 22 Stellen und
-    22 Lebensläufen aus der Testphase, nur IDs und Fachgebiete.
+    22 Lebensläufen aus der Testphase, nur IDs und Fachgebiete. Die Texte
+    liegen anonymisiert in der Auswertungs-DB (`create_eval_db.py`).
   - `eval/fairness_cases.json`: 3 Stellen, 22 synthetische Varianten und
     12 Varianten mit Ersatzmerkmalen.
   - `eval/red_team_cases.py`: 6 Angriffsfälle.
@@ -137,7 +138,7 @@ Abschnitt 4 bestanden sind und die Änderung hier eingetragen wird:
 
 | Änderung | Pflichtprüfung |
 |---|---|
-| Profil-Prompt (`PROFILE_VERSION` erhöhen, `backfill_embeddings.py`) | `eval_matching.py`, `eval_matching.py --fairness`, Schwelle prüfen, `eval/run_red_team.py` |
+| Profil-Prompt (`PROFILE_VERSION` erhöhen, `backfill_embeddings.py` und `backfill_embeddings.py --eval`) | `eval_matching.py`, `eval_matching.py --fairness`, Schwelle prüfen, `eval/run_red_team.py` |
 | Begründungs-Prompt (`EXPLANATION_VERSION`) | Stichprobe von Begründungen, Red-Team-Runner |
 | Schwelle `MIN_MATCH_SIMILARITY` | `eval_matching.py`, Gebrauchsanweisung aktualisieren (`INSTRUCTIONS_VERSION` erhöhen, wenn sich die Aussagen ändern) |
 | Modellwechsel bei gleichem Anbieter | wie Profil-Prompt, alle Profile neu berechnen |
@@ -217,8 +218,10 @@ Die Auswertung beschreibt `post-market-monitoring.md` (monatlich mit `monitoring
   dieser Größe entscheidet nur bei Werten unmittelbar an der Schwelle über
   die Aufnahme in eine Liste. Gemessen wurden in Version 4 höchstens 0,0082.
 - **Grenzen der Aussagekraft:** Die Testmenge ist klein (44 Texte, 386 bewertete Paare),
-  deutschsprachig und aus einer Testphase. Die Kennzahlen sind mit echten
-  Daten neu zu bestimmen (`post-market-monitoring.md`).
+  deutschsprachig und aus einer Testphase. Sie wird synthetisch erweitert
+  (`daten-governance.md` D3). Echte Lebensläufe werden nicht ausgewertet; die
+  Auswertung läuft auf einer eigenen, anonymisierten Auswertungs-DB
+  (`daten-governance.md` 2a).
 
 ## 5. Risikomanagement
 

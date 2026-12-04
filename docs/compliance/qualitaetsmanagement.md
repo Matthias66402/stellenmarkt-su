@@ -78,7 +78,7 @@ möglich. Ausgleich:
 | Unit-Tests | `python -m unittest discover tests` | vor jedem Commit, in der CI | alle grün |
 | CI | Syntax, Tests, App-Start gegen Postgres, Docker-Build (`.github/workflows/main.yml`) | Push und Pull Request auf `main` | grün |
 | Sicherheitsprüfungen | `pip-audit` (auch `requirements.lock`), `npm audit` ab „high“, Bandit (`.github/workflows/security.yml`); Dependabot | Push und Pull Request auf `main`, wöchentlich | grün |
-| Matching-Auswertung | `eval_matching.py` | vor jedem Release mit Änderung am Matching | alle passenden Paare bis auf begründete Ausnahmen über der Schwelle; unpassende darüber dokumentiert |
+| Matching-Auswertung | `eval_matching.py`, nur in der Auswertungs-DB (`daten-governance.md` 2a) | vor jedem Release mit Änderung am Matching | alle passenden Paare bis auf begründete Ausnahmen über der Schwelle; unpassende darüber dokumentiert |
 | Fairness | `eval_matching.py --fairness` | vor jedem Release mit Änderung an Prompt, Modell oder Vergleich; bei neuem Modellstand | höchstens 0,02, keine geschützten Merkmale im Profil |
 | Red-Team | `eval/run_red_team.py` | vor jedem Release | alle Fälle `held` |
 | Modellstand | `release_check()` in Fairness und Red-Team; `monitoring_report.py --check-model` | vor jedem Release, monatlich | Stand wie geprüft (`services/model_versions.py`) |

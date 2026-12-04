@@ -38,7 +38,7 @@ wird deshalb weiter mit synthetischen Fällen geprüft (`eval_matching.py
 | monatlich | Prüfanträge und Meldungen lesen: Hinweise auf Benachteiligung, wiederkehrende Fehler | Administration |
 | laufend | Warnungen zum Modellstand im Log und in Langfuse; `injection_suspected` im KI-Protokoll | Administration |
 | jährlich | Bericht über das Jahr: Kennzahlen, Maßnahmen, Wirksamkeit. Eingang in die Überprüfung des Systems (`risikomanagement.md` Abschnitt 1) | Anbieter |
-| nach Betriebsstart, sobald genug Daten vorliegen | Matching-Auswertung und Schwelle mit echten Daten neu bestimmen (`risikomanagement.md` M6) | Entwicklung |
+| nach Betriebsstart, halbjährlich | Prüfen, ob Prüfanträge, Meldungen oder Werte knapp über der Schwelle auf eine falsche Schwelle hindeuten. Wenn ja: synthetische Testfälle dazu schreiben und die Matching-Auswertung in der Auswertungs-DB wiederholen (`risikomanagement.md` M6). Echte Lebensläufe werden dafür nicht ausgewertet. | Entwicklung |
 
 `monitoring_report.py` gibt nur Zahlen und IDs aus, keine Namen. Mit `--json`
 lässt sich das Ergebnis ablegen. Der Exit-Code ist 1, wenn eine Warnschwelle

@@ -63,6 +63,7 @@ services:
       - ./document_extraction.py:/app/document_extraction.py
       - ./backfill_embeddings.py:/app/backfill_embeddings.py
       - ./eval_matching.py:/app/eval_matching.py
+      - ./create_eval_db.py:/app/create_eval_db.py
       - ./monitoring_report.py:/app/monitoring_report.py
       - ./eval:/app/eval
       - ./migrate_mysql_to_postgres.py:/app/migrate_mysql_to_postgres.py

@@ -8,7 +8,7 @@ import DetailHeader from '../components/DetailHeader'
 // fehlende Angaben erscheinen als deutlich markierter Platzhalter.
 // Inhalt vor dem Start rechtlich prüfen lassen - siehe README, Abschnitt Sicherheit.
 
-const STAND = '03.12.2026'
+const STAND = '04.12.2026'
 
 function useLegal() {
     const [legal, setLegal] = useState(null)
@@ -104,6 +104,9 @@ export function PrivacyPage() {
     // KI-Anbieter wie konfiguriert (api/legal.py ai_settings): EU-Endpunkt von
     // OpenAI, Groq vorhanden und ob auch für Admins/Stellenanbieter.
     const ai = legal?.ai ?? { openai_eu: false, groq: false, groq_for_personal_data: false }
+    // Kennzahlen des Matchings wie auf /ki-anleitung (services/operator_instructions.py).
+    const matching = legal?.matching ?? { min_similarity: 0.75, candidates_per_job: 5 }
+    const minPercent = Math.round(matching.min_similarity * 100)
     const processingPlace = ai.openai_eu
         ? `OpenAI verarbeitet die Texte in der EU${ai.groq ? ', Groq-Modelle in den USA' : ''}`
         : 'Dabei werden Texte in die USA übermittelt'
@@ -143,6 +146,14 @@ export function PrivacyPage() {
                     Entfernungsauswahl der Stellensuche. Rechtsgrundlage: Vertrag bzw.
                     Nutzungsverhältnis (Art. 6 Abs. 1 lit. b DSGVO).
                 </p>
+                <p>
+                    Name, E-Mail und Passwort brauchen wir für ein Konto; ohne sie kannst
+                    du dich nicht registrieren. PLZ und Ort brauchen wir nur für die
+                    Entfernungsauswahl. Alles Weitere ist freiwillig: Ohne Lebenslauf
+                    gibt es keine passenden Stellen („Passt zu dir“), ohne deine
+                    Einwilligung sehen dich keine Stellenanbieter. Stellen suchen und den
+                    Assistenten nutzen kannst du auch ohne Konto.
+                </p>
                 <h3>Lebensläufe und Matching</h3>
                 <p>
                     Lebensläufe, die du hochlädst oder per KI erstellst, speichern wir mit
@@ -169,8 +180,10 @@ export function PrivacyPage() {
                     Deine Fragen und die Antworten speichern wir als Gesprächsverlauf je
                     Gerät und Anmeldung (die letzten 20 Nachrichten), damit Rückfragen
                     möglich sind. Nach 7 Tagen ohne Aktivität wird der Verlauf gelöscht,
-                    „Neues Gespräch“ löscht ihn sofort. Rechtsgrundlage: Art. 6 Abs. 1
-                    lit. b bzw. f DSGVO (Bereitstellung des Assistenten). Bitte gib im
+                    „Neues Gespräch“ löscht ihn sofort. Rechtsgrundlage: mit Konto Art. 6
+                    Abs. 1 lit. b DSGVO (Nutzungsverhältnis), ohne Konto Art. 6 Abs. 1
+                    lit. f DSGVO (unser berechtigtes Interesse, den Assistenten allen
+                    Besucher:innen anzubieten). Bitte gib im
                     Assistenten keine sensiblen Daten über dich oder andere ein.
                 </p>
                 <h3>Missbrauchsschutz</h3>
@@ -207,6 +220,12 @@ export function PrivacyPage() {
                     Anmeldung und den von dir genutzten Assistenten unbedingt erforderlich
                     (§ 25 Abs. 2 Nr. 2 TDDDG); deshalb fragen wir dafür keine Einwilligung
                     ab und zeigen kein Cookie-Banner.
+                </p>
+                <h3>Prüfung des Matchings</h3>
+                <p>
+                    Ob das Matching zuverlässig und ohne Benachteiligung arbeitet, prüfen
+                    wir vor jeder Änderung mit erfundenen Testdaten in einer getrennten
+                    Datenbank. Deine Lebensläufe und Profile nutzen wir dafür nicht.
                 </p>
                 <h3>Server-Protokolle</h3>
                 <p>
@@ -274,6 +293,19 @@ export function PrivacyPage() {
                 <p>
                     Prozentwerte wie „Passt zu dir · 82 %“ und Kandidatenlisten sind
                     automatische Einschätzungen der Ähnlichkeit und können falsch sein.
+                    So entstehen sie: Aus deinem Lebenslauf und aus jeder Stelle erstellt
+                    eine KI ein Profil mit Rolle, Fachkenntnissen, Erfahrung und Ausbildung.
+                    Angaben zu Alter, Geschlecht, Herkunft, Religion, Familie, Behinderung
+                    oder Foto übernimmt sie nicht. Verglichen werden die Profile ohne
+                    Sprachen und mit Berufsbezeichnungen ohne Geschlechtsform. Der Wert
+                    sagt, wie ähnlich sich die Texte sind, nicht wie geeignet du bist.
+                    Einem Stellenanbieter schlagen wir je Stelle höchstens{' '}
+                    {matching.candidates_per_job} Personen ab {minPercent} % vor, und nur
+                    solche, die eingewilligt haben. Wirst du nicht vorgeschlagen, ist das
+                    keine Absage: Deine Bewerbung prüfen Menschen wie jede andere. Vor jeder
+                    Änderung des Verfahrens prüfen wir mit Testdaten, dass Merkmale wie
+                    Geschlecht, Alter oder Herkunft den Wert nicht verändern. Mehr dazu in
+                    der <Link to="/ki-anleitung">Anleitung zum KI-Matching</Link>.
                     Wir treffen keine ausschließlich automatisierten Entscheidungen im
                     Sinne von Art. 22 DSGVO: Ob jemand eingeladen oder eingestellt wird,
                     entscheiden Menschen bei den Stellenanbietern. „Warum passt das?“
@@ -282,7 +314,8 @@ export function PrivacyPage() {
                 </p>
                 <p>
                     Weil das Matching als KI-System mit hohem Risiko gilt, protokollieren
-                    wir seine Ausgaben (Art. 12, 19 und 26 KI-Verordnung): wann wer welche
+                    wir seine Ausgaben (Art. 12, 19 und 26 KI-Verordnung) und werten sie
+                    in Zahlen aus, um Fehler im Betrieb zu erkennen (Art. 72): wann wer welche
                     Kandidatenliste, Trefferzahl, Personensuche, passende Stellen oder
                     Begründung abgerufen hat, mit den Nummern der betroffenen Lebensläufe
                     bzw. Stellen, den Prozentwerten und der Version des Verfahrens – ohne
@@ -356,6 +389,41 @@ export function PrivacyPage() {
                     <Value legal={legal} field="email" envName="LEGAL_EMAIL" />. Du kannst
                     dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, etwa
                     der deines Wohnorts.
+                </p>
+                <div className="legal-objection">
+                    <h3>Widerspruchsrecht (Art. 21 DSGVO)</h3>
+                    <p>
+                        <strong>
+                            Soweit wir Daten auf Grundlage unseres berechtigten Interesses
+                            verarbeiten (Art. 6 Abs. 1 lit. f DSGVO), kannst du jederzeit aus
+                            Gründen, die sich aus deiner besonderen Situation ergeben,
+                            widersprechen.
+                        </strong>{' '}
+                        Das betrifft den Missbrauchsschutz, die Login-Bremse und den
+                        Assistenten ohne Konto (Abschnitt 3). Wir verarbeiten die Daten dann
+                        nicht mehr, es sei denn, wir haben zwingende schutzwürdige Gründe,
+                        etwa die Abwehr eines laufenden Angriffs. Schreib dazu an{' '}
+                        <Value legal={legal} field="email" envName="LEGAL_EMAIL" />.
+                    </p>
+                </div>
+
+                <h2>9. Für Stellenanbieter</h2>
+                <p>
+                    Zu deinem Konto speichern wir Name, E-Mail, Passwort (als Hash) und die
+                    Zuordnung zu deinem Unternehmen mit Firmenname und Anschrift, dazu wann
+                    du welche Version der Anleitung zum KI-Matching bestätigt hast.
+                    Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO. Wie bei allen Nutzer:innen
+                    protokollieren wir, welche Kandidatenlisten, Begründungen, Profile und
+                    Lebensläufe du abrufst (Abschnitt 6, {legal?.ai_log_retention_days ?? 183}{' '}
+                    Tage, Art. 6 Abs. 1 lit. c DSGVO). Bewerber:innen sehen unter „Wer hat
+                    dich gesehen?“ den Namen deines Unternehmens, nicht deinen eigenen.
+                </p>
+                <p>
+                    Stellenanzeigen, die du einstellst oder hochlädst, verarbeitet die KI
+                    (Abschnitt 4). Nennt eine Anzeige Ansprechpersonen mit Namen
+                    oder Kontaktdaten, gehen diese Angaben mit an den KI-Dienst. Bitte
+                    informiere diese Personen darüber oder nenne in der Anzeige eine
+                    allgemeine Kontaktadresse.
                 </p>
             </section>
         </div>

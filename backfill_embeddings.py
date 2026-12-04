@@ -2,8 +2,10 @@
 denen eines davon fehlt (z.B. nach einem fehlgeschlagenen KI-Aufruf) oder
 deren Profil mit einem älteren Prompt-Stand erzeugt wurde (match_profile_version
 != PROFILE_VERSION in services/match_profile_service.py). Mit --all werden alle
-Einträge neu berechnet. Ausführung z.B. via:
-    docker compose exec app python backfill_embeddings.py [--all]
+Einträge neu berechnet. Mit --eval in der Auswertungs-DB (services/eval_db.py)
+statt im Betrieb - nach einer neuen PROFILE_VERSION beide ausführen.
+Ausführung z.B. via:
+    docker compose exec app python backfill_embeddings.py [--all] [--eval]
 """
 import sys
 
@@ -16,6 +18,7 @@ load_dotenv()
 from langfuse import get_client  # noqa: E402
 
 import db  # noqa: E402
+from services import eval_db  # noqa: E402
 from embeddings import strip_html_to_text, to_vector_literal  # noqa: E402
 from services.ai_clients import openai_client  # noqa: E402
 from services.match_profile_service import PROFILE_VERSION, job_profile_input, profile_and_embed  # noqa: E402
@@ -52,6 +55,8 @@ def _backfill(openai_client, table, kind, columns, to_text, recompute_all):
 
 if __name__ == "__main__":
     recompute_all = "--all" in sys.argv[1:]
+    if "--eval" in sys.argv[1:]:
+        print(f"Auswertungs-DB: {eval_db.use_eval_db()}")
     db.init_db()
     _backfill(openai_client, "jobs", "job", "position, content",
               lambda job: job_profile_input(job["position"], job["content"]), recompute_all)

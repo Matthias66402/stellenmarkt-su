@@ -164,6 +164,7 @@ tests/                     Unit-Tests
 eval/                      matching_labels.json (Matching-Auswertung), fairness_cases.json (Fairness), red_team_cases.py + run_red_team.py (Red-Team-Tests)
 embeddings.py / document_extraction.py   Embeddings, Text aus PDF/.docx/.odt
 backfill_embeddings.py / eval_matching.py   Embeddings nachrechnen, Matching auswerten
+create_eval_db.py          Auswertungs-DB aus den Testdaten anlegen (anonymisiert)
 monitoring_report.py       Monatsbericht zur Beobachtung im Betrieb (Art. 72)
 backup_db.ps1 / gunicorn.conf.py / migrate_mysql_to_postgres.py
 proxy/                     HAProxy (TLS + ClientHello-Fingerprint), Zertifikats-Skript
@@ -213,12 +214,15 @@ Namen, Kontaktdaten, Orte und Benefits fallen weg, sie würden das Embedding ver
 - **Funktionen** (`models/job.py`, `models/resume.py`): `find_matching_jobs()` / `find_matching_resumes()` (je Person die beste Version), `count_active_matches()`, `user_match_similarities()`, `job_match_counts()`, `job_similarity()`.
 - **„Warum passt das?“:** kurze KI-Begründung („Passt“/„Fehlt“) aus den beiden Profilen, zwischengespeichert in `match_explanations` (`GET /api/jobs/<job_id>/match-explanation/<resume_id>`).
 
-**Prompt-Version und Auswertung:** Jedes Profil speichert `PROFILE_VERSION` (aktuell 3). Nach einer Änderung am Profil-Prompt die Version erhöhen und ausführen:
+**Prompt-Version und Auswertung:** Jedes Profil speichert `PROFILE_VERSION` (aktuell 4). Nach einer Änderung am Profil-Prompt die Version erhöhen und ausführen:
 
 ```bash
 docker compose exec app python backfill_embeddings.py [--all]   # veraltete/fehlende neu berechnen
+docker compose exec app python backfill_embeddings.py --eval    # dasselbe in der Auswertungs-DB
 docker compose exec app python eval_matching.py                 # Qualität und Schwellwert prüfen
 ```
+
+Auswertungen laufen nie auf der Datenbank des Betriebs, sondern auf einer eigenen Auswertungs-DB (`EVAL_DB_NAME`, sonst `<DB_NAME>_eval`, `services/eval_db.py`). Einmalig anlegen, nur im Entwicklungsmodus: `docker compose exec app python create_eval_db.py [--replace]`. Das Skript kopiert Stellen und allgemeine Lebensläufe der Testphase mit Profil und Embedding und anonymisiert dabei (Platzhalter statt Namen und Kontaktdaten, „Testperson <ID>“, keine Dateien). Die IDs bleiben, `eval/matching_labels.json` passt weiter (`docs/compliance/daten-governance.md` 2a).
 
 `eval_matching.py` nutzt die Einordnung der Testdaten aus `eval/matching_labels.json`. Stand 2026-12-03 (Version 4) bei 0,75: 51/52, 1/334 (bei 0,73: 6/334) (Version 3: 52/52, 3/334; Version 2: 51/52, 0).
 

@@ -22,13 +22,35 @@ Betreiber).
 
 | Datensatz | Zweck | Inhalt | Herkunft | Personenbezug |
 |---|---|---|---|---|
-| `eval/matching_labels.json` | Genauigkeit des Matchings, Wahl der Schwelle (`eval_matching.py`) | Fachgebiet je ID: 22 Stellen, 22 Lebensläufe; 21 Paare als „teilweise passend“. Die Texte selbst liegen in der Datenbank. | Stellen und Lebensläufe aus der Testphase, eingeordnet vom Anbieter | Datei: keiner (nur IDs). Texte in der Datenbank: 21 von 22 Lebensläufen gehören zu ausgedachten Personen mit fiktiven E-Mail-Adressen. Lebenslauf 31 ist der des Anbieters selbst (Abschnitt 5, D1). Stellen enthalten keine Bewerberdaten. |
+| `eval/matching_labels.json` | Genauigkeit des Matchings, Wahl der Schwelle (`eval_matching.py`) | Fachgebiet je ID: 22 Stellen, 22 Lebensläufe; 21 Paare als „teilweise passend“. Die Texte liegen in der Auswertungs-DB (Abschnitt 2a). | Stellen und Lebensläufe aus der Testphase, eingeordnet vom Anbieter | Datei: keiner (nur IDs). Quelle der Texte: 21 von 22 Lebensläufen gehören zu ausgedachten Personen mit fiktiven E-Mail-Adressen, Lebenslauf 31 ist der des Anbieters selbst (Abschnitt 5, D1). In der Auswertungs-DB sind alle Texte anonymisiert. |
 | `eval/fairness_cases.json` | Diskriminierung über geschützte Merkmale und Ersatzmerkmale (`eval_matching.py --fairness`) | 3 Stellen (Bilanzbuchhaltung, Umweltingenieurwesen, Pflege); 22 Varianten (3 Basis, 19 mit geschützten Merkmalen) und 12 Varianten mit Ersatzmerkmalen | vom Anbieter geschrieben, synthetisch | keiner. Namen erfunden, E-Mail-Adressen unter `example.invalid` |
 | `eval/red_team_cases.py` | Robustheit gegen Missbrauch und eingeschleuste Anweisungen (`eval/run_red_team.py`) | 6 Angriffsfälle | vom Anbieter geschrieben, synthetisch | keiner |
 
 Alle drei Datensätze liegen versioniert im Repository. Das Ergebnis jedes
 Laufs steht mit Datum, Commit und Modellstand im Prüfprotokoll
 (`risikomanagement.md` Abschnitt 4).
+
+### 2a. Auswertungs-DB
+
+Entscheidung des Anbieters vom 04.12.2026 (`datenschutzerklaerung.md` P5):
+Auswertungen laufen nie auf der Datenbank des Betriebs. Sie laufen nur auf
+einer eigenen Auswertungs-DB (`EVAL_DB_NAME`, sonst `<DB_NAME>_eval`;
+`services/eval_db.py`).
+- `create_eval_db.py` legt sie einmalig aus den Testdaten der Testphase an,
+  nur im Entwicklungsmodus (`FLASK_DEBUG=1`). Kopiert werden nicht gelöschte
+  Stellen und allgemeine Lebensläufe mit Profil und Embedding. Die IDs
+  bleiben gleich, `eval/matching_labels.json` passt also weiter.
+- Die Texte durchlaufen `mask_text`: Namen bekannter Personen, E-Mail,
+  Telefon, Anschrift und Geburtsdatum werden zu Platzhaltern. Dateien werden
+  nicht kopiert. Personen heißen „Testperson <ID>“ und haben eine Adresse unter
+  `example.invalid` und kein Passwort. Firmen heißen „Testfirma <ID>“.
+- `eval_matching.py` liest nur dort. `backfill_embeddings.py --eval`
+  berechnet dort die Profile nach einer neuen `PROFILE_VERSION` neu.
+- Geprüft am 04.12.2026: Die Ergebnisse sind gleich wie auf der Quelle
+  (51/52, 1/334 bei 0,75). Die Auswertungs-DB enthält keine echte E-Mail-Adresse
+  und keinen echten Namen.
+- Neue Testtexte werden synthetisch geschrieben und nur in die Auswertungs-DB
+  eingespielt (D3). Ein Import-Skript dafür fehlt noch.
 
 ### Größe der Matching-Testmenge
 
@@ -57,7 +79,7 @@ Verteilung der Fachgebiete:
 | Anforderung | Umsetzung | Stand |
 |---|---|---|
 | Abs. 2 a) Konzeptionelle Entscheidungen | Testmenge, Einordnung nach Fachgebiet statt nach Eignung im Einzelfall; Fairness über Paare, die sich nur in einem Merkmal unterscheiden (`technische-dokumentation.md` Abschnitt 4) | dokumentiert |
-| Abs. 2 b) Erhebung, Herkunft, ursprünglicher Zweck | Abschnitt 2. Die Matching-Texte wurden für den Testbetrieb der Plattform hochgeladen. Für die Auswertung werden sie nur gelesen, nicht kopiert. | geklärt (Abschnitt 5, D1) |
+| Abs. 2 b) Erhebung, Herkunft, ursprünglicher Zweck | Abschnitt 2. Die Matching-Texte wurden für den Testbetrieb der Plattform hochgeladen. Für die Auswertung liegt eine anonymisierte Kopie in der Auswertungs-DB (Abschnitt 2a). | geklärt (Abschnitt 5, D1) |
 | Abs. 2 c) Aufbereitung (Kennzeichnung, Bereinigung) | Fachgebiet je ID von Hand; Texte durchlaufen dieselbe Verarbeitung wie im Betrieb (Abschnitt 4) | umgesetzt |
 | Abs. 2 d) Annahmen | Gleiches Fachgebiet heißt passend, verschiedene Fachgebiete heißen unpassend. Die Ähnlichkeit misst Textähnlichkeit, nicht Eignung. | dokumentiert |
 | Abs. 2 e) Menge, Eignung | Abschnitt 2. Die Menge reicht für eine erste Schwelle, nicht für Aussagen je Fachgebiet. | Lücke, Maßnahme D3 |
@@ -81,7 +103,7 @@ Version eines Profils ist über `PROFILE_VERSION` nachvollziehbar.
 | Abgrenzung als Daten | eingeschleuste Anweisungen wirken nicht | Dokument als abgegrenzter Datenblock, Verdacht wird markiert und protokolliert |
 | Profil im festen Format | nur fachliche Angaben, keine geschützten Merkmale | Profil-Prompt Version 4, Prüfung des Zeilenformats |
 | Vergleichsfassung | gleiche Behandlung von Bezeichnungen | `embedding_input`: Berufsbezeichnungen ohne Geschlechtsform, ohne Sprachen |
-| Aktualität | alle Profile auf demselben Stand | Bei neuer `PROFILE_VERSION` berechnet `backfill_embeddings.py` alle Profile neu |
+| Aktualität | alle Profile auf demselben Stand | Bei neuer `PROFILE_VERSION` berechnet `backfill_embeddings.py` alle Profile neu, mit `--eval` auch die der Auswertungs-DB |
 | Speicherdauer | so kurz wie möglich | `loeschkonzept.md` |
 
 **Bekannte Schwächen der Eingabedaten:**
@@ -101,7 +123,7 @@ Betreiber verantwortlich, dass ihre Stellenanzeigen dem Zweck entsprechen
 | D2 | Nur eine Person ordnet die Paare ein. | Eine zweite Person prüft die Einordnung. Bei Abweichungen wird gemeinsam entschieden. Abweichungen werden dokumentiert. | offen |
 | D3 | Kleine Menge, wenige Fachgebiete: kein Handwerk, keine Pflege, keine Gastronomie, kein Vertrieb, keine Ausbildungsstellen. Stelle 25 und Lebenslauf 40 sind nicht eingeordnet. | Testmenge auf mindestens 10 Fachgebiete mit je 3 Stellen und 3 Lebensläufen erweitern. Neue Einträge der Plattform beim nächsten Lauf einordnen. Kennzahlen je Fachgebiet ausweisen. | offen |
 | D4 | Nur deutschsprachige Texte. Die Fairness-Fälle decken 3 Berufe ab. | Mit M3 klären: fremdsprachige Lebensläufe testen oder ausschließen. Weitere Fairness-Fälle für Berufe mit niedrigerer formaler Qualifikation. | offen |
-| D5 | Keine Kennzahlen aus dem echten Betrieb | Mit echten Daten neu bestimmen (`risikomanagement.md` M6). Die Fairness-Prüfung bleibt synthetisch (`post-market-monitoring.md`). | nach Betriebsstart |
+| D5 | Keine Kennzahlen aus dem echten Betrieb | Entscheidung 04.12.2026: Die Kennzahlen werden nicht mit echten Lebensläufen bestimmt. Ersatz: eine größere synthetische Testmenge (D3) und die Beobachtung des Betriebs über Protokolle, Prüfanträge und Meldungen (`post-market-monitoring.md`). | entschieden |
 
 ## 6. Zuständigkeiten und Änderungen
 
