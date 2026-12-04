@@ -188,7 +188,7 @@ Restrisiken bleiben:
    - Die Testmenge ist klein (3 Stellen, 22 Varianten, nur deutsche Texte).
    - **Maßnahme:** Fairness-Fälle um Ersatzmerkmale erweitern (`risikomanagement.md`, M1).
    - Sprachanforderungen einer Stelle können sachlich gerechtfertigt sein (§ 3 Abs. 2 AGG). Darauf weist die Gebrauchsanweisung hin.
-2. **Begrenzte Genauigkeit (R2):** Die Auswertung beruht auf 58 echten Texten. Die Werte passender und unpassender Paare überschneiden sich. Die Wirkung bleibt durch höchstens 5 Vorschläge, die menschliche Entscheidung und den Prüfantrag begrenzt.
+2. **Begrenzte Genauigkeit (R2):** Die Auswertung beruht auf 44 Texten aus der Testphase, fast alle mit ausgedachten Personen (`daten-governance.md`). Die Werte passender und unpassender Paare überschneiden sich. Die Wirkung bleibt durch höchstens 5 Vorschläge, die menschliche Entscheidung und den Prüfantrag begrenzt.
 3. **Drittland und fehlende Verträge (R4, R10):** Bis die Verträge zur Auftragsverarbeitung geschlossen sind und das Hosting feststeht, ist die Verarbeitung echter Bewerberdaten nicht freizugeben.
 
 **Ergebnis:**

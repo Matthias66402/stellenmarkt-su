@@ -106,7 +106,7 @@ Hinweise zu den Stellenanbietern:
 | Pflicht | Stand | Umsetzung bzw. Nachweis | offen |
 |---|---|---|---|
 | Art. 9 Risikomanagement | Entwurf | `risikomanagement.md` (Prozess, Register, Maßnahmen M1–M6, Prüfprotokoll), `dsfa.md` | Maßnahmen M1–M6 |
-| Art. 10 Daten und Daten-Governance | teilweise | Es wird nicht trainiert, daher gelten nach Abs. 6 nur die Anforderungen an Testdaten. Vorhanden: `eval/matching_labels.json`, `eval/fairness_cases.json` (22 synthetische Varianten). | `daten-governance.md`. Testdaten sind klein (58 echte Texte). |
+| Art. 10 Daten und Daten-Governance | teilweise | Es wird nicht trainiert, daher gelten nach Abs. 6 nur die Anforderungen an Testdaten. Vorhanden: `eval/matching_labels.json` (22 Stellen, 22 Lebensläufe), `eval/fairness_cases.json` (22 synthetische Varianten, 12 mit Ersatzmerkmalen), `daten-governance.md`. | Zweite Einordnung (D2), mehr Fachgebiete (D3), andere Sprachen (D4) |
 | Art. 11, Anhang IV Technische Dokumentation | Entwurf | `technische-dokumentation.md` | Modelle mit Datumsstand, Sperrdatei der Abhängigkeiten |
 | Art. 12, 19 Protokollierung | umgesetzt | `ai_decision_log`, `access_log`, 183 Tage, nur für die Administration (Phase 2, Schritt 3) | – |
 | Art. 13 Transparenz, Gebrauchsanweisung | umgesetzt | Seite `/ki-anleitung`, Bestätigung je `INSTRUCTIONS_VERSION`, Version 2 (Phase 2, Schritt 5; Phase 4, Schritt 6), Abgleich mit Abs. 3 in `gebrauchsanweisung-betreiber.md` | Robustheit, Anforderungen an Stellenanzeigen, Lebensdauer ergänzen |

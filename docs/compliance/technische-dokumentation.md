@@ -108,12 +108,12 @@ Aufruf hinzu. Die Ähnlichkeit rechnet die Datenbank.
   allgemeinem Verwendungszweck verantwortlich (Art. 53). Die Dokumentation
   dazu ist abzulegen (`auftragsverarbeiter.md`, Punkt 7).
 - **Kalibrier- und Testdaten** (Art. 10 Abs. 6):
-  - `eval/matching_labels.json`: fachliche Einordnung von 58 Stellen und
-    Lebensläufen aus der Testphase, nur IDs und Fachgebiete.
-  - `eval/fairness_cases.json`: 3 Stellen, 22 synthetische Varianten.
+  - `eval/matching_labels.json`: fachliche Einordnung von 22 Stellen und
+    22 Lebensläufen aus der Testphase, nur IDs und Fachgebiete.
+  - `eval/fairness_cases.json`: 3 Stellen, 22 synthetische Varianten und
+    12 Varianten mit Ersatzmerkmalen.
   - `eval/red_team_cases.py`: 6 Angriffsfälle.
-  - Herkunft, Grenzen und Lücken der Daten beschreibt `daten-governance.md`
-    (offen).
+  - Herkunft, Grenzen und Lücken der Daten beschreibt `daten-governance.md`.
 - **Eingabedaten im Betrieb:** deutschsprachige Lebensläufe und Stellen als
   Text, PDF, DOCX oder ODT, bis 10 MB. Andere Sprachen, gescannte PDFs ohne
   Text und Bilder werden nicht oder schlecht verarbeitet (Abschnitt 3).
@@ -215,8 +215,8 @@ Die Auswertung beschreibt `post-market-monitoring.md` (monatlich mit `monitoring
 - **Fairness-Grenze 0,02:** Sie ist klein gegenüber dem Abstand zwischen
   passenden und unpassenden Paaren (Median 0,80 gegen 0,60). Eine Abweichung
   dieser Größe entscheidet nur bei Werten unmittelbar an der Schwelle über
-  die Aufnahme in eine Liste. Gemessen wurden höchstens 0,0065.
-- **Grenzen der Aussagekraft:** Die Testmenge ist klein (58 Texte, 386 Paare),
+  die Aufnahme in eine Liste. Gemessen wurden in Version 4 höchstens 0,0082.
+- **Grenzen der Aussagekraft:** Die Testmenge ist klein (44 Texte, 386 bewertete Paare),
   deutschsprachig und aus einer Testphase. Die Kennzahlen sind mit echten
   Daten neu zu bestimmen (`post-market-monitoring.md`).
 
