@@ -6,10 +6,14 @@ import DetailHeader from '../components/DetailHeader'
 // Gebrauchsanweisung des Matchings für Stellenanbieter (KI-Verordnung Art. 13,
 // Phase 2, Schritt 5). Stellenanbieter bestätigen sie einmal je Version
 // (POST /api/users/me/instructions-ack), vorher zeigt die App ihnen keine
-// Ausgaben des Matchings. Kennzahlen aus /api/legal (matching).
+// Ausgaben des Matchings. Kennzahlen und Selbsttest (Abschnitt 8, Fragen und
+// Lösungen in services/operator_instructions.py SELF_TEST) aus /api/legal
+// (matching). Bestätigen geht erst mit bestandenem Selbsttest und der
+// Bestätigung, dass die prüfenden Personen die Anleitung kennen (KI-Verordnung
+// Art. 4, 26 Abs. 2; docs/compliance/ki-kompetenz.md S1).
 // Inhaltliche Änderung: INSTRUCTIONS_VERSION in services/operator_instructions.py
 // erhöhen und STAND anpassen.
-const STAND = '03.12.2026'
+const STAND = '04.12.2026'
 
 function percent(value) {
     return `${Math.round(value * 100)} %`
@@ -20,6 +24,8 @@ export default function OperatorInstructionsPage() {
     const navigate = useNavigate()
     const [facts, setFacts] = useState(null)
     const [checked, setChecked] = useState(false)
+    const [staffTrained, setStaffTrained] = useState(false)
+    const [answers, setAnswers] = useState({})
     const [error, setError] = useState('')
     const [saving, setSaving] = useState(false)
 
@@ -37,14 +43,22 @@ export default function OperatorInstructionsPage() {
         profile_version: '?',
         profile_model: '?',
         embedding_model: '?',
+        self_test: [],
     }
     const mustConfirm = user?.role === 'customer' && user?.instructions_required
+    const selfTest = m.self_test ?? []
+    const correctCount = selfTest.filter((q, i) => answers[i] === q.correct).length
+    const testPassed = selfTest.length > 0 && correctCount === selfTest.length
 
     async function confirm() {
         setSaving(true)
         setError('')
         try {
-            await apiPost('/api/users/me/instructions-ack', { version: m.instructions_version })
+            await apiPost('/api/users/me/instructions-ack', {
+                version: m.instructions_version,
+                answers: selfTest.map((_, i) => answers[i] ?? null),
+                staff_trained: staffTrained,
+            })
             await refreshUser()
             navigate('/jobs')
         } catch (err) {
@@ -262,6 +276,58 @@ export default function OperatorInstructionsPage() {
                         diese Anleitung dadurch, bitten wir dich, sie erneut zu bestätigen.
                     </li>
                 </ul>
+
+                {selfTest.length > 0 && (
+                    <>
+                        <h2>8. Selbsttest</h2>
+                        <p>
+                            Prüfe, ob die wichtigsten Punkte sitzen. Nach jeder Antwort siehst du
+                            die Erklärung. Du kannst die Fragen auch für die Schulung der
+                            Personen nutzen, die bei dir Vorschläge prüfen. Wir speichern deine
+                            Antworten nicht.
+                        </p>
+                        <ol className="self-test">
+                            {selfTest.map((q, i) => {
+                                const chosen = answers[i]
+                                const answered = chosen !== undefined
+                                const right = chosen === q.correct
+                                return (
+                                    <li key={i} className="self-test-question">
+                                        <p className="self-test-text">{q.question}</p>
+                                        {q.options.map((option, j) => (
+                                            <label key={j} className="self-test-option">
+                                                <input
+                                                    type="radio"
+                                                    name={`self-test-${i}`}
+                                                    checked={chosen === j}
+                                                    onChange={() =>
+                                                        setAnswers((prev) => ({ ...prev, [i]: j }))
+                                                    }
+                                                />{' '}
+                                                {option}
+                                            </label>
+                                        ))}
+                                        {answered && (
+                                            <p
+                                                className={`self-test-feedback ${right ? 'right' : 'wrong'}`}
+                                            >
+                                                <i
+                                                    className={`fa-solid ${right ? 'fa-circle-check' : 'fa-circle-xmark'}`}
+                                                />{' '}
+                                                {right ? 'Richtig. ' : 'Nicht ganz. '}
+                                                {q.explanation}
+                                            </p>
+                                        )}
+                                    </li>
+                                )
+                            })}
+                        </ol>
+                        <p className="self-test-score">
+                            {correctCount} von {selfTest.length} Fragen richtig beantwortet
+                            {testPassed ? ' – bestanden.' : '.'}
+                        </p>
+                    </>
+                )}
             </section>
 
             {mustConfirm && (
@@ -275,11 +341,29 @@ export default function OperatorInstructionsPage() {
                         Ich habe die Anleitung gelesen. Ich nutze die Vorschläge nur als
                         Hilfe und prüfe jede Person selbst, bevor ich entscheide.
                     </label>
+                    <label className="consent-toggle">
+                        <input
+                            type="checkbox"
+                            checked={staffTrained}
+                            onChange={(e) => setStaffTrained(e.target.checked)}
+                        />{' '}
+                        Die Personen, die bei uns Vorschläge prüfen, kennen diese Anleitung, haben
+                        die nötige Fachkenntnis und dürfen vom Vorschlag abweichen (Art. 4 und 26
+                        Abs. 2 KI-Verordnung).
+                    </label>
+                    {!testPassed && (
+                        <p className="side-empty">
+                            Bestätigen kannst du, sobald du alle Fragen des Selbsttests (Abschnitt
+                            8) richtig beantwortet hast.
+                        </p>
+                    )}
                     {error && <p className="form-error">{error}</p>}
                     <button
                         type="button"
                         className="subtle-btn"
-                        disabled={!checked || saving || !m.instructions_version}
+                        disabled={
+                            !checked || !staffTrained || !testPassed || saving || !m.instructions_version
+                        }
                         onClick={confirm}
                     >
                         Bestätigen

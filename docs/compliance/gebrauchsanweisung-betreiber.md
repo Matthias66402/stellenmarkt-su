@@ -15,7 +15,10 @@ also die Stellenanbieter, die maßgebliche Fassung.
 
 **Bestätigung:** Stellenanbieter bestätigen die Anleitung einmal je
 `INSTRUCTIONS_VERSION`. Vorher liefert die App ihnen keine Ausgaben des
-Matchings (`matching_allowed`).
+Matchings (`matching_allowed`). Seit Version 3 nur mit bestandenem Selbsttest
+(Abschnitt 8 der Seite, alle 5 Fragen richtig, vom Server geprüft) und der
+Bestätigung, dass die prüfenden Personen die Anleitung kennen, Fachkenntnis
+haben und vom Vorschlag abweichen dürfen (`ki-kompetenz.md` S1).
 
 Dieses Dokument prüft die Seite gegen die Pflichtangaben aus Art. 13 Abs. 3. Es
 hält außerdem fest, wann die Seite geändert werden muss.
@@ -26,6 +29,7 @@ hält außerdem fest, wann die Seite geändert werden muss.
 |---|---|---|
 | 1 | 02.12.2026 | Erste Fassung (Phase 2, Schritt 5): Zweck, Funktionsweise, Prozentwerte, Grenzen, Pflichten, Transparenz |
 | 2 | 03.12.2026 | Profil-Version 4: Sprachen zählen nicht, Berufsbezeichnungen ohne Geschlecht. Schwelle 0,75, neue Kennzahlen der Testdaten, Fairness-Prüfung, Anbieter und Kontakt, Protokolle für Betreiber, Abschnitt 7 (Anhalten, Wartung, Änderungen). Alle Stellenanbieter müssen neu bestätigen. |
+| 3 | 04.12.2026 | Abschnitt 8 Selbsttest (5 Fragen aus `ki-kompetenz.md`, Fragen und Lösungen in `services/operator_instructions.py` `SELF_TEST`). Bestätigung nur mit bestandenem Selbsttest und zweiter Erklärung zu den prüfenden Personen (KI-Verordnung Art. 4, 26 Abs. 2). Antworten werden nicht gespeichert. Alle Stellenanbieter müssen neu bestätigen. |
 
 ## 2. Pflichtangaben nach Art. 13 Abs. 3
 

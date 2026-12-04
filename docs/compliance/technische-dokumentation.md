@@ -16,7 +16,7 @@ Kopie je Release (`qualitaetsmanagement.md` Abschnitt 5).
 
 | Punkt | Angabe |
 |---|---|
-| Name, Version | Stellenmarkt-KI-Matching. Profil-Prompt `PROFILE_VERSION` 4, Begründung `EXPLANATION_VERSION` 2, Gebrauchsanweisung `INSTRUCTIONS_VERSION` 2. Software-Stand: Git-Commit des Releases. |
+| Name, Version | Stellenmarkt-KI-Matching. Profil-Prompt `PROFILE_VERSION` 4, Begründung `EXPLANATION_VERSION` 2, Gebrauchsanweisung `INSTRUCTIONS_VERSION` 3. Software-Stand: Git-Commit des Releases. |
 | Anbieter | `LEGAL_OPERATOR` (im Betrieb einzutragen) |
 | Zweckbestimmung | Vorauswahlhilfe in der Personalgewinnung. Das System schlägt Stellenanbietern zu einer Stelle bis zu 5 Bewerber:innen vor, deren Lebenslauf fachlich ähnlich ist. Es zeigt Bewerber:innen Stellen, die fachlich zu ihrem Lebenslauf passen, und erklärt jede Einschätzung. |
 | Nicht bestimmungsgemäß | automatische Absagen oder Ranglisten aller Bewerbungen; Auswahl ohne menschliche Prüfung; Einschätzung persönlicher Eignung, Leistung oder Verhaltens; Filtern nach Merkmalen des AGG; Einsatz außerhalb der Plattform |

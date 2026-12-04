@@ -109,7 +109,7 @@ Hinweise zu den Stellenanbietern:
 | Art. 10 Daten und Daten-Governance | teilweise | Es wird nicht trainiert, daher gelten nach Abs. 6 nur die Anforderungen an Testdaten. Vorhanden: `eval/matching_labels.json` (22 Stellen, 22 Lebensläufe), `eval/fairness_cases.json` (22 synthetische Varianten, 12 mit Ersatzmerkmalen), `daten-governance.md`. | Zweite Einordnung (D2), mehr Fachgebiete (D3), andere Sprachen (D4) |
 | Art. 11, Anhang IV Technische Dokumentation | Entwurf | `technische-dokumentation.md` | Modelle mit Datumsstand, Sperrdatei der Abhängigkeiten |
 | Art. 12, 19 Protokollierung | umgesetzt | `ai_decision_log`, `access_log`, 183 Tage, nur für die Administration (Phase 2, Schritt 3) | – |
-| Art. 13 Transparenz, Gebrauchsanweisung | umgesetzt | Seite `/ki-anleitung`, Bestätigung je `INSTRUCTIONS_VERSION`, Version 2 (Phase 2, Schritt 5; Phase 4, Schritt 6), Abgleich mit Abs. 3 in `gebrauchsanweisung-betreiber.md` | Robustheit, Anforderungen an Stellenanzeigen, Lebensdauer ergänzen |
+| Art. 13 Transparenz, Gebrauchsanweisung | umgesetzt | Seite `/ki-anleitung`, Bestätigung je `INSTRUCTIONS_VERSION`, Version 3 mit Selbsttest (Phase 2, Schritt 5; Phase 4, Schritt 6), Abgleich mit Abs. 3 in `gebrauchsanweisung-betreiber.md` | Robustheit, Anforderungen an Stellenanzeigen, Lebensdauer ergänzen |
 | Art. 14 Menschliche Aufsicht | umgesetzt | Hinweise an allen Listen, keine automatische Absage, Begründung, Antrag auf menschliche Prüfung (Phase 2, Schritt 2), Anhalten mit `MATCHING_PAUSED`, Personensuche nur mit geprüften Modellen (Phase 4, Schritt 6), `menschliche-aufsicht.md` | Schalter je Stellenanbieter |
 | Art. 15 Genauigkeit, Robustheit, Cybersicherheit | teilweise | Matching-Auswertung bei 0,75 (Profil-Version 4): 51 von 52 passenden Paaren gefunden, 1 von 334 unpassenden darüber. Fairness-Auswertung mit Ersatzmerkmalen bestanden, Modellstand überwacht, Sperrdatei (Phase 4, Schritt 5). Schutz gegen Prompt-Injection, Red-Team-Runner, Sicherheitsprüfungen in der CI (Phase 3). | Genauigkeitsangaben in die Gebrauchsanweisung (Abs. 3) |
 | Art. 16, 17 Qualitätsmanagement | Entwurf | `qualitaetsmanagement.md`: Rollen, Elemente a–m, Änderungsablauf, Prüfungen, Pflichten nach Art. 16 | CI auch vor dem Merge (Q1), Vertretung (Q4), Barrierefreiheit (Q5) |
@@ -126,7 +126,7 @@ Hinweise zu den Stellenanbietern:
 | Pflicht der Stellenanbieter | Unterstützung durch die Plattform |
 |---|---|
 | Nutzung gemäß Gebrauchsanweisung (Abs. 1) | `/ki-anleitung`. Ohne Bestätigung gibt es keine Kandidatendaten. |
-| Menschliche Aufsicht durch kompetente Personen (Abs. 2) | Pflicht wird in der Anleitung genannt. Lernziele, Beispiele und Selbsttest in `ki-kompetenz.md` Abschnitt 3. |
+| Menschliche Aufsicht durch kompetente Personen (Abs. 2) | Pflicht wird in der Anleitung genannt. Lernziele, Beispiele und Selbsttest in `ki-kompetenz.md` Abschnitt 3. Der Selbsttest steht auf `/ki-anleitung`; bestätigen können Stellenanbieter erst, wenn er bestanden ist und sie erklären, dass die prüfenden Personen die Anleitung kennen (Version 3). |
 | Protokolle mindestens 6 Monate aufbewahren (Abs. 6) | Die Plattform führt die Protokolle für alle Betreiber, 183 Tage. |
 | Beschäftigtenvertretung informieren (Abs. 7) | Pflicht wird in der Anleitung genannt. |
 | Datenschutz-Folgenabschätzung (Abs. 9) | Gebrauchsanweisung und `dsfa.md` liefern die Angaben zum System. |

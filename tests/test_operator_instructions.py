@@ -93,12 +93,17 @@ class MatchingAllowedTest(_AppCase):
         facts = oi.matching_facts()
         self.assertEqual(facts["instructions_version"], V)
         self.assertEqual(facts["min_similarity"], 0.75)
+        self.assertEqual(facts["self_test"], oi.SELF_TEST)  # Fragen für /ki-anleitung
 
 
 class AcknowledgeApiTest(_AppCase):
-    def _post(self, version):
+    RIGHT = [q["correct"] for q in oi.SELF_TEST]
+
+    def _post(self, version, answers=None, staff_trained=True):
+        body = {"version": version, "answers": self.RIGHT if answers is None else answers,
+                "staff_trained": staff_trained}
         with mock.patch.object(users.db, "acknowledge_instructions") as ack:
-            return self.client.post("/api/users/me/instructions-ack", json={"version": version}), ack
+            return self.client.post("/api/users/me/instructions-ack", json=body), ack
 
     def test_customer_confirms_current_version(self):
         self._login("customer")
@@ -116,6 +121,27 @@ class AcknowledgeApiTest(_AppCase):
         for role in (None, "user", "admin"):
             self._login(role)
             self.assertEqual(self._post(V)[0].status_code, 403)
+
+    def test_self_test_and_staff_confirmation_required(self):
+        self._login("customer")
+        wrong = list(self.RIGHT)
+        wrong[0] = 1 - wrong[0]
+        for answers in (wrong, self.RIGHT[:-1], "alles richtig", []):
+            response, ack = self._post(V, answers=answers)
+            self.assertEqual(response.status_code, 400, answers)
+            ack.assert_not_called()
+        response, ack = self._post(V, staff_trained=False)
+        self.assertEqual(response.status_code, 400)
+        ack.assert_not_called()
+        self.assertTrue(self.client.get("/api/auth/me").get_json()["user"]["instructions_required"])
+
+    def test_self_test_is_served_and_consistent(self):
+        self.assertEqual(len(oi.SELF_TEST), 5)
+        for q in oi.SELF_TEST:
+            self.assertIn(q["correct"], range(len(q["options"])))
+            self.assertTrue(q["explanation"])
+        self.assertTrue(oi.self_test_passed(self.RIGHT))
+        self.assertFalse(oi.self_test_passed(None))
 
 
 if __name__ == "__main__":

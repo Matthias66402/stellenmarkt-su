@@ -9,7 +9,7 @@ import db
 from db import DEFAULT_ROLE, ROLES
 from services.permissions import candidate_visible, job_management_permission, user_read_permission
 from services import ai_log, bot_signals, login_guard
-from services.operator_instructions import INSTRUCTIONS_VERSION, matching_allowed
+from services.operator_instructions import INSTRUCTIONS_VERSION, matching_allowed, self_test_passed
 from services.account_service import delete_account, export_account
 from services.auth_service import log_in_user, log_out_user
 from services.pii_masking import invalidate_known_names
@@ -265,7 +265,9 @@ def my_seen_by():
 def acknowledge_instructions():
     """Gebrauchsanweisung des Matchings bestätigen (Stellenanbieter, KI-Verordnung
     Art. 13/26). Erst danach zeigt die App ihnen Kandidatenlisten, Trefferzahlen,
-    Einzelwerte, Begründungen und die Personensuche.
+    Einzelwerte, Begründungen und die Personensuche. Verlangt den bestandenen
+    Selbsttest (alle Antworten richtig) und die Bestätigung, dass die prüfenden
+    Personen die Anleitung kennen (KI-Verordnung Art. 4, 26 Abs. 2).
     ---
     tags:
       - Users
@@ -276,12 +278,16 @@ def acknowledge_instructions():
         name: body
         schema:
           type: object
-          required: [version]
+          required: [version, answers, staff_trained]
           properties:
             version: {type: integer, description: "gelesene Version (instructions_version aus /api/legal)"}
+            answers: {type: array, items: {type: integer}, description: "gewählte Option je Frage des Selbsttests (self_test aus /api/legal)"}
+            staff_trained: {type: boolean, description: "Die Personen, die Vorschläge prüfen, kennen die Anleitung."}
     responses:
       200:
         description: Bestätigt.
+      400:
+        description: Selbsttest nicht bestanden oder Bestätigung zum Personal fehlt.
       403:
         description: Nur für Stellenanbieter.
       409:
@@ -289,8 +295,13 @@ def acknowledge_instructions():
     """
     if session.get("user_role") != "customer" or not session.get("user_id"):
         return jsonify(error="Nicht berechtigt."), 403
-    if (request.get_json(silent=True) or {}).get("version") != INSTRUCTIONS_VERSION:
+    data = request.get_json(silent=True) or {}
+    if data.get("version") != INSTRUCTIONS_VERSION:
         return jsonify(error="Die Anleitung wurde inzwischen geändert. Bitte lade die Seite neu."), 409
+    if not self_test_passed(data.get("answers")):
+        return jsonify(error="Bitte beantworte alle Fragen des Selbsttests richtig."), 400
+    if data.get("staff_trained") is not True:
+        return jsonify(error="Bitte bestätige, dass die prüfenden Personen die Anleitung kennen."), 400
     db.acknowledge_instructions(session["user_id"], INSTRUCTIONS_VERSION)
     session["instructions_ack_version"] = INSTRUCTIONS_VERSION
     return jsonify(ok=True, version=INSTRUCTIONS_VERSION)

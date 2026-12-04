@@ -74,6 +74,13 @@ Nach der Schulung kann die Person:
 
 ### Selbsttest
 
+Die Fragen stehen als Abschnitt 8 auf `/ki-anleitung`, mit Auswahl und
+Erklärung nach jeder Antwort (Fragen, Lösungen und Erklärungen in
+`services/operator_instructions.py` `SELF_TEST`). Stellenanbieter können die
+Anleitung erst bestätigen, wenn alle Antworten stimmen; der Server prüft das,
+speichert die Antworten aber nicht. Wer die Fragen hier ändert, ändert auch
+`SELF_TEST` und erhöht `INSTRUCTIONS_VERSION`.
+
 1. Eine Person hat 0,92, eine andere 0,78. Ist die erste besser geeignet?
    *Nein. Beide sind fachlich ähnlich. Die Eignung entscheidet der Mensch
    anhand des Lebenslaufs.*
@@ -119,7 +126,7 @@ selbst, bevor sie committet wird (`qualitaetsmanagement.md` Abschnitt 1).
 
 | Gruppe | Nachweis | Stand |
 |---|---|---|
-| Stellenanbieter | Bestätigung der Anleitung je Version (`instructions_ack_version`, `instructions_ack_at`). Sie belegt das Lesen, nicht die Schulung des Personals. Die Schulung weisen die Stellenanbieter selbst nach. | umgesetzt |
+| Stellenanbieter | Bestätigung der Anleitung je Version (`instructions_ack_version`, `instructions_ack_at`). Seit Version 3 nur mit bestandenem Selbsttest und der Erklärung, dass die prüfenden Personen die Anleitung kennen, Fachkenntnis haben und vom Vorschlag abweichen dürfen. Das belegt Lesen, Verständnis der Kernpunkte und die Zusage zum Personal, nicht die Schulung selbst. Die Schulung weisen die Stellenanbieter selbst nach. | umgesetzt |
 | Anbieter, Administration | Eintrag in die Tabelle unten | ab heute |
 
 | Datum | Person (Rolle) | Inhalt | Form |
@@ -130,6 +137,6 @@ selbst, bevor sie committet wird (`qualitaetsmanagement.md` Abschnitt 1).
 
 | # | Lücke | Maßnahme | Stand |
 |---|---|---|---|
-| S1 | Die Plattform kann nicht prüfen, ob Stellenanbieter ihr Personal schulen. | Selbsttest aus Abschnitt 3 auf `/ki-anleitung` anbieten. Weitere Möglichkeit: Bestätigung „Die prüfenden Personen sind geschult“ in die Checkbox aufnehmen (mit `INSTRUCTIONS_VERSION` 3). | offen, Entscheidung Anbieter |
+| S1 | Die Plattform kann nicht prüfen, ob Stellenanbieter ihr Personal schulen. | Selbsttest aus Abschnitt 3 als Abschnitt 8 auf `/ki-anleitung`, Bestätigung nur mit allen Antworten richtig; zweite Erklärung „Die prüfenden Personen kennen diese Anleitung, haben die nötige Fachkenntnis und dürfen vom Vorschlag abweichen“ (`INSTRUCTIONS_VERSION` 3). Die Schulung selbst bleibt Sache der Stellenanbieter. | umgesetzt 04.12.2026 |
 | S2 | Alle Konten eines Stellenanbieters bestätigen einzeln. Es ist nicht erkennbar, welche Person Vorschläge prüft. | bei mehreren Konten je Stellenanbieter klären | offen |
 | S3 | Keine externe Schulung des Anbieters, etwa zu AGG und KI-Verordnung | vor dem Betrieb mit echten Daten, mit der rechtlichen Prüfung | offen |

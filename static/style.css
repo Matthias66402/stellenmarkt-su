@@ -2459,6 +2459,17 @@ html.react-app .pdf-viewer-page-nav input {
     font-weight: 600;
 }
 
+/* Selbsttest auf /ki-anleitung (OperatorInstructionsPage.jsx, Abschnitt 8). */
+.self-test { padding-left: 1.2em; display: flex; flex-direction: column; gap: 14px; }
+.self-test-text { font-weight: 600; margin: 0 0 6px; }
+.self-test-option { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; margin: 4px 0; cursor: pointer; }
+.self-test-option input { margin-top: 4px; }
+.self-test-feedback { margin: 6px 0 0; font-size: 0.9rem; }
+.self-test-feedback.right { color: #3f6a22; }
+.self-test-feedback.wrong { color: #b42318; }
+.self-test-score { font-weight: 600; }
+.legal-page .consent-toggle + .consent-toggle { margin-top: 10px; }
+
 /* Konto löschen (Profil): Button unter dem Passwortfeld, deaktiviert ohne Passwort. */
 html.react-app .delete-account .danger-btn {
     margin-top: 12px;
