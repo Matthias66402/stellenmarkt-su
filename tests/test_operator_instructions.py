@@ -171,6 +171,16 @@ class AdminStatusTest(_AppCase):
         self.assertNotIn("instructions_current", by_id[7])  # nur Stellenanbieter
         self.assertEqual(data["instructions_version"], V)
 
+    def _get_user(self, user_id, row):
+        with mock.patch.object(users.db, "get_user", return_value=dict(row)),                 mock.patch.object(users.db, "list_resumes_for_user", return_value=[]),                 mock.patch.object(users.ai_log, "log_access"):
+            return self.client.get(f"/api/users/{user_id}").get_json()["user"]
+
+    def test_employer_sees_own_status_in_settings(self):
+        self._login("customer", ack=V)  # eingeloggt als Konto 5
+        own = self._get_user(5, self.USERS[0])
+        self.assertTrue(own["instructions_current"])
+        self.assertEqual(own["instructions_ack_at"], "2026-12-04T13:29:00")
+
     def test_employer_view_has_no_status(self):
         self._login("customer", ack=V)
         data = self._list()

@@ -2468,6 +2468,7 @@ html.react-app .pdf-viewer-page-nav input {
 .self-test-feedback.right { color: #3f6a22; }
 .self-test-feedback.wrong { color: #b42318; }
 .self-test-score { font-weight: 600; }
+.legal-back-bottom { margin-top: 16px; }
 /* Konten eines Stellenanbieters mit Stand der Anleitung (CustomerEditPage.jsx, nur Admins). */
 .account-status-head { margin-top: 24px; }
 .account-status-list { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }

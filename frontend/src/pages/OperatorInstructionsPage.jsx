@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useOutletContext } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { apiGet, apiPost } from '../api/client'
 import DetailHeader from '../components/DetailHeader'
 
@@ -22,12 +22,18 @@ function percent(value) {
 export default function OperatorInstructionsPage() {
     const { user, refreshUser } = useOutletContext()
     const navigate = useNavigate()
+    const location = useLocation()
     const [facts, setFacts] = useState(null)
     const [checked, setChecked] = useState(false)
     const [staffTrained, setStaffTrained] = useState(false)
     const [answers, setAnswers] = useState({})
     const [error, setError] = useState('')
     const [saving, setSaving] = useState(false)
+
+    // Oben beginnen (Zurück-Knopf sichtbar), auch wenn die vorige Seite gescrollt war.
+    useEffect(() => {
+        window.scrollTo(0, 0)
+    }, [])
 
     useEffect(() => {
         apiGet('/api/legal')
@@ -50,6 +56,13 @@ export default function OperatorInstructionsPage() {
     const correctCount = selfTest.filter((q, i) => answers[i] === q.correct).length
     const testPassed = selfTest.length > 0 && correctCount === selfTest.length
 
+    // Zurück zur vorigen Seite der App; direkt aufgerufen (kein Verlauf in der
+    // App, location.key "default") zur Startseite.
+    function goBack() {
+        if (location.key !== 'default') navigate(-1)
+        else navigate('/')
+    }
+
     async function confirm() {
         setSaving(true)
         setError('')
@@ -71,6 +84,8 @@ export default function OperatorInstructionsPage() {
     return (
         <div className="detail-page legal-page">
             <DetailHeader
+                onBack={goBack}
+                backLabel="Zurück"
                 title="Anleitung zum KI-Matching"
                 meta={
                     <span>
@@ -373,6 +388,9 @@ export default function OperatorInstructionsPage() {
             {user?.role === 'customer' && !user?.instructions_required && (
                 <p className="side-empty">Du hast diese Version der Anleitung bestätigt.</p>
             )}
+            <button type="button" className="detail-back legal-back-bottom" onClick={goBack}>
+                <i className="fa-solid fa-chevron-left" /> Zurück
+            </button>
         </div>
     )
 }

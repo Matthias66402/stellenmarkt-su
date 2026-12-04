@@ -1,7 +1,7 @@
 import { formatDate } from './JobTable'
 
-// Stand der Anleitung zum KI-Matching bei Stellenanbieter-Konten, nur für
-// Admins (GET /api/users liefert instructions_current nur ihnen). Seit
+// Stand der Anleitung zum KI-Matching bei Stellenanbieter-Konten, für Admins
+// und im eigenen Profil (instructions_current liefert die API nur ihnen). Seit
 // Version 3 heißt "bestätigt" auch: Selbsttest bestanden und prüfende
 // Personen bestätigt (docs/compliance/ki-kompetenz.md S1).
 export default function InstructionsStatus({ user }) {

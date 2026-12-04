@@ -227,6 +227,25 @@ export default function UserEditPage() {
                             consentAt={u.visible_consent_at}
                         />
                     )}
+                    {/* Stellenanbieter sehen im eigenen Profil, ob sie die aktuelle
+                    Anleitung zum KI-Matching bestätigt haben (ki-kompetenz.md S1). */}
+                    {isProfile && u.role === 'customer' && 'instructions_current' in u && (
+                        <section className="detail-card">
+                            <h2>Anleitung zum KI-Matching</h2>
+                            <p className="side-empty">
+                                <InstructionsStatus user={u} />
+                            </p>
+                            <p className="side-empty">
+                                {u.instructions_current
+                                    ? 'Du hast die aktuelle Version bestätigt und den Selbsttest bestanden. Du siehst passende Kandidat:innen, Trefferzahlen und Werte.'
+                                    : 'Die aktuelle Version ist noch nicht bestätigt. Bis dahin zeigen wir dir keine passenden Kandidat:innen, Trefferzahlen oder Werte.'}
+                            </p>
+                            <Link className="subtle-btn" to="/ki-anleitung">
+                                <i className="fa-solid fa-book-open" />{' '}
+                                {u.instructions_current ? 'Anleitung ansehen' : 'Anleitung lesen und bestätigen'}
+                            </Link>
+                        </section>
+                    )}
                     {isProfile && <DataExport />}
                     {isProfile && <DeleteAccount refreshUser={refreshUser} />}
                     {!isProfile && isAdmin && u.role === 'customer' && (

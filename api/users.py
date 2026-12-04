@@ -51,7 +51,7 @@ def _is_admin():
 
 
 def _with_instructions_status(user):
-    """Für Admins bei Stellenanbieter-Konten: hat das Konto die aktuelle
+    """Für Admins und das eigene Konto bei Stellenanbieter-Konten: hat das Konto die aktuelle
     Anleitung zum KI-Matching bestätigt? Seit Version 3 heißt das auch:
     Selbsttest bestanden und prüfende Personen bestätigt (ki-kompetenz.md S1).
     Bestätigte Version und Zeitpunkt stehen schon in instructions_ack_version/_at."""
@@ -210,7 +210,7 @@ def get_user(user_id):
     # das Profil einer anderen Person geöffnet; eigene Aufrufe zählen nicht.
     ai_log.log_access("profile_view", user_id, job_id=job_id)
     serialized = _serialize_user(user)
-    if _is_admin():
+    if _is_admin() or _is_self(user_id):  # Admins und das eigene Konto (Einstellungen)
         _with_instructions_status(serialized)
     return jsonify(
         user=serialized,
