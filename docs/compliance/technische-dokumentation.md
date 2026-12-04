@@ -262,7 +262,7 @@ verlinkten Nachweisen erfüllt.
 
 ## 8. EU-Konformitätserklärung
 
-Siehe `konformitaet.md` (offen).
+Siehe `konformitaet.md` Abschnitt 4 (Entwurf, wird nach der Konformitätsbewertung ausgestellt).
 
 ## 9. Beobachtung nach dem Inverkehrbringen
 

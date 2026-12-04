@@ -115,9 +115,9 @@ Hinweise zu den Stellenanbietern:
 | Art. 16, 17 Qualitätsmanagement | Entwurf | `qualitaetsmanagement.md`: Rollen, Elemente a–m, Änderungsablauf, Prüfungen, Pflichten nach Art. 16 | CI auch vor dem Merge (Q1), Vertretung (Q4), Barrierefreiheit (Q5) |
 | Art. 18 Aufbewahrung der Dokumentation (10 Jahre) | geregelt | Git-Historie, Tag und Nachweise je Release, verschlüsselte Archivkopie (`qualitaetsmanagement.md` Abschnitt 5) | erstes Release mit Tag und Nachweisen (Q2), zweiter Ablageort (Q3) |
 | Art. 20 Korrekturmaßnahmen, Art. 73 Vorfälle | Entwurf | `vorfallmeldung.md`: Ablauf, Fristen, Anhalten mit `MATCHING_PAUSED` (Phase 4, Schritt 7) | Behörden, Ansprechperson, Speicherort des Registers |
-| Art. 43, Anhang VI Konformitätsbewertung (interne Kontrolle) | offen | – | `konformitaet.md` |
-| Art. 47, 48 Konformitätserklärung, CE-Kennzeichnung | offen | – | `konformitaet.md` |
-| Art. 49 Registrierung in der EU-Datenbank | offen | – | vor dem Inverkehrbringen, `konformitaet.md` |
+| Art. 43, Anhang VI Konformitätsbewertung (interne Kontrolle) | vorbereitet | Ablauf, Prüftabelle und Protokoll in `konformitaet.md` | Blocker B1–B8 (`konformitaet.md` Abschnitt 3), dann Bewertung |
+| Art. 47, 48 Konformitätserklärung, CE-Kennzeichnung | vorbereitet | Entwurf der Erklärung nach Anhang V, digitale CE-Kennzeichnung auf `/ki-anleitung` vorgesehen (`konformitaet.md`) | erst nach der Bewertung |
+| Art. 49 Registrierung in der EU-Datenbank | vorbereitet | Angaben nach Anhang VIII Abschnitt A in `konformitaet.md` Abschnitt 6 | vor dem Inverkehrbringen |
 | Art. 72 Beobachtung nach dem Inverkehrbringen | Entwurf | `post-market-monitoring.md`, monatlich `monitoring_report.py` (Phase 4, Schritt 7) | Vorlage der Kommission prüfen, Schwellen nach 3 Monaten Betrieb prüfen |
 | Art. 86 Erklärung für Betroffene | umgesetzt | „Wer hat dich gesehen?“ mit Begründung (Phase 2, Schritt 4) | – |
 
