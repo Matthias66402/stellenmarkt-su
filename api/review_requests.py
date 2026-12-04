@@ -3,8 +3,11 @@ KI-Verordnung Art. 14 (menschliche Aufsicht), DSGVO Art. 22 Abs. 3.
 
 Bewerber:innen (Rolle 'user') schicken zu einem Treffer (Stelle +
 Lebenslauf-Version) eine Nachricht; Admins sehen alle Anfragen auf /reviews,
-prüfen Einschätzung und Begründung und vermerken das Ergebnis. Admins werden
-per E-Mail benachrichtigt, wenn SMTP konfiguriert ist (services/mailer.py)."""
+prüfen Einschätzung und Begründung und vermerken das Ergebnis. Wenn SMTP
+konfiguriert ist (services/mailer.py), bekommen Admins eine E-Mail zu jeder neuen
+Anfrage und die Person eine E-Mail mit dem Ergebnis, sobald die Anfrage erledigt
+ist; ohne SMTP steht das Ergebnis nur unter "Meine Lebensläufe"."""
+import os
 import logging
 import threading
 
@@ -42,6 +45,26 @@ def _notify_admins(request_id, user_name, position):
         except Exception:  # noqa: BLE001 - Benachrichtigung darf die Anfrage nicht scheitern lassen
             _logger.warning("Benachrichtigung über Prüfanfrage %s an Admin fehlgeschlagen.", request_id,
                             exc_info=True)
+
+
+def result_text(user_name, position, note):
+    """E-Mail an die Person, sobald ihre Anfrage erledigt ist (ohne Namen des Admins)."""
+    base_url = os.environ.get("APP_BASE_URL", "").rstrip("/")
+    link = f": {base_url}/resumes" if base_url else "."  # ohne APP_BASE_URL kein halber Link
+    return (f"Hallo {user_name},\n\n"
+            f"deine Anfrage auf menschliche Prüfung der Matching-Einschätzung"
+            f"{f' zur Stelle „{position}“' if position else ''} ist erledigt.\n\n"
+            f"Ergebnis der Prüfung: {note}\n\n"
+            "Die Prüfung hat ein Mensch vorgenommen. Du findest das Ergebnis auch unter "
+            f"„Meine Lebensläufe“ im Kasten „Deine Prüfanfragen“{link}\n")
+
+
+def _notify_requester(request_id, email, body):
+    try:
+        mailer.send_mail(email, "Deine Prüfanfrage ist erledigt", body)
+    except Exception:  # noqa: BLE001 - Benachrichtigung darf die Entscheidung nicht scheitern lassen
+        _logger.warning("Benachrichtigung über erledigte Prüfanfrage %s fehlgeschlagen.", request_id,
+                        exc_info=True)
 
 
 @review_requests_api.route("", methods=["POST"])
@@ -202,4 +225,15 @@ def update_review_request(request_id):
         return jsonify(error="Bitte das Ergebnis der Prüfung kurz festhalten."), 400
     if not db.resolve_review_request(request_id, session["user_id"], note, status):
         return jsonify(error="Anfrage nicht gefunden."), 404
-    return jsonify(success=True)
+    mail = False
+    if status == "done" and mailer.configured():
+        item = db.get_review_request(request_id)
+        person = db.get_user(item["user_id"]) if item else None
+        if person and person.get("email"):
+            job = db.get_job(item["job_id"]) if item.get("job_id") else None
+            name = f"{person.get('first_name') or ''} {person.get('last_name') or ''}".strip()
+            body = result_text(name, job["position"] if job else None, note)
+            threading.Thread(target=_notify_requester, daemon=True,
+                             args=(request_id, person["email"], body)).start()
+            mail = True
+    return jsonify(success=True, mail=mail)

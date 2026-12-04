@@ -92,6 +92,39 @@ class ReviewRequestApiTest(unittest.TestCase):
         res = self.client.patch("/api/review-requests/5", json={"status": "done", "admin_note": "Geprüft."})
         self.assertEqual(res.status_code, 200)
         self.m["resolve"].assert_called_once_with(5, 1, "Geprüft.", "done")
+        self.assertFalse(res.get_json()["mail"])  # ohne SMTP keine E-Mail
+        self.m["thread"].assert_not_called()
+
+    def test_done_mails_result_to_person(self):
+        self._login("admin", user_id=1)
+        person = {**USER, "email": "bea@example.org"}
+        with mock.patch.object(rr.mailer, "configured", return_value=True), \
+                mock.patch.object(rr.db, "get_review_request", return_value={"id": 5, "user_id": 7, "job_id": 3}), \
+                mock.patch.object(rr.db, "get_user", return_value=person):
+            res = self.client.patch("/api/review-requests/5",
+                                    json={"status": "done", "admin_note": "Kenntnis fehlt im Lebenslauf."})
+            self.assertTrue(res.get_json()["mail"])
+            args = self.m["thread"].call_args.kwargs["args"]
+            self.assertEqual(args[:2], (5, "bea@example.org"))
+            for part in ("Bea Muster", "Bilanzbuchhalterin", "Kenntnis fehlt im Lebenslauf.", "Deine Prüfanfragen"):
+                self.assertIn(part, args[2])
+            # Wieder öffnen schickt nichts
+            self.m["thread"].reset_mock()
+            self.client.patch("/api/review-requests/5", json={"status": "open"})
+            self.m["thread"].assert_not_called()
+
+    def test_result_text_link_only_with_base_url(self):
+        with mock.patch.dict(os.environ, {"APP_BASE_URL": "https://stellen.example/"}):
+            self.assertIn("https://stellen.example/resumes", rr.result_text("Bea", None, "ok"))
+        with mock.patch.dict(os.environ, {"APP_BASE_URL": ""}):
+            text = rr.result_text("Bea", None, "ok")
+        self.assertNotIn("/resumes", text)
+        self.assertTrue(text.endswith("„Deine Prüfanfragen“.\n"))
+
+    def test_result_mail_errors_are_logged(self):
+        with mock.patch.object(rr.mailer, "send_mail", side_effect=OSError("down")), \
+                self.assertLogs(rr._logger, level="WARNING"):
+            rr._notify_requester(5, "bea@example.org", "Text")
 
     def test_own_list_hides_admin_details(self):
         self._login("user")
