@@ -2,6 +2,8 @@
 
 Generative-AI-Testprojekt: ein Stellenmarkt mit React-Oberfläche (`frontend/`) und Flask-JSON-API (`api/`). Verwaltet Stellenanbieter, Stellen, Nutzer und Lebensläufe, gleicht Lebensläufe per Embedding mit Stellen ab und bietet einen KI-Assistenten auf der Startseite. Die Website ist noch im Aufbau.
 
+Geplant ist ein echter Betrieb in der EU, deshalb sind Datenschutz und Sicherheit von Anfang an eingebaut: Das Matching ist als Hochrisiko-KI nach der KI-Verordnung eingestuft und nur ein Vorschlag mit Begründung, menschlicher Prüfung, Protokollen und Not-Aus. Bewerber:innen erscheinen für Stellenanbieter nur mit Einwilligung, können ihre Daten exportieren und ihr Konto löschen, und Löschfristen laufen automatisch. Vor KI-Aufrufen werden personenbezogene Daten maskiert oder pseudonymisiert, Logs und Traces ebenso. Dazu kommen Rechteprüfung auf dem Server, Schutz vor Prompt-Injection, Bot- und Login-Bremse, TLS mit Sicherheits-Headern, verschlüsselte Backups und Sicherheitsprüfungen in der CI. Einzelheiten unter [Sicherheit und Compliance](#sicherheit-und-compliance) und in [`docs/compliance/`](docs/compliance/README.md).
+
 Abgeleitet von `AiProject` und parallel dazu lauffähig (Container `stellenmarkt_*`, eigene Ports): Oberfläche `https://localhost:8444`, Vite `5174`, API `5004`. Flask liefert nur JSON (`/api/*`) und einige Datei-Routen für PDFs.
 
 ## Funktionen
