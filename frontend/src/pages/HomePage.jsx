@@ -178,7 +178,7 @@ export default function HomePage() {
                                 placeholder="Was möchtest du wissen?"
                             />
                         </div>
-                        <div>
+                        <div className="hidden">
                             <label htmlFor="wizard-select">
                                 Welches KI-Modell?
                             </label>
