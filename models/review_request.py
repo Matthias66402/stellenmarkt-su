@@ -10,6 +10,13 @@ from models.job import Job
 from models.user import User
 
 STATUSES = ("open", "done")
+# Festes Ergebnis einer erledigten Prüfung (zusätzlich zur Begründung in
+# admin_note); wird in monitoring_report.py ausgewertet.
+OUTCOMES = {
+    "confirmed": "Einschätzung bestätigt",
+    "not_accurate": "Einschätzung trifft nicht zu",
+    "system_error": "Fehler im System",
+}
 
 
 class ReviewRequest(Base):
@@ -30,6 +37,7 @@ class ReviewRequest(Base):
     handled_at = Column(DateTime)
     handled_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
     admin_note = Column(Text)
+    outcome = Column(String(20))
 
 
 def create_review_request(user_id, message, job_id=None, resume_id=None, similarity=None):
@@ -74,15 +82,16 @@ def get_review_request(request_id):
         return to_dict(session.get(ReviewRequest, request_id))
 
 
-def resolve_review_request(request_id, admin_id, note, status="done"):
-    """Status setzen (done = erledigt, open = wieder öffnen) samt Notiz.
-    False, wenn es die Anfrage nicht gibt."""
+def resolve_review_request(request_id, admin_id, note, status="done", outcome=None):
+    """Status setzen (done = erledigt, open = wieder öffnen) samt Notiz und
+    Ergebnis (OUTCOMES). False, wenn es die Anfrage nicht gibt."""
     with get_session() as session:
         item = session.get(ReviewRequest, request_id)
         if item is None:
             return False
         item.status = status
         item.admin_note = note
+        item.outcome = outcome
         item.handled_by = admin_id if status == "done" else None
         item.handled_at = func.current_timestamp() if status == "done" else None
         return True

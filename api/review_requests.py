@@ -3,7 +3,9 @@ KI-Verordnung Art. 14 (menschliche Aufsicht), DSGVO Art. 22 Abs. 3.
 
 Bewerber:innen (Rolle 'user') schicken zu einem Treffer (Stelle +
 Lebenslauf-Version) eine Nachricht; Admins sehen alle Anfragen auf /reviews,
-prüfen Einschätzung und Begründung und vermerken das Ergebnis. Wenn SMTP
+prüfen Einschätzung und Begründung und vermerken das Ergebnis: fest
+(bestätigt / trifft nicht zu / Fehler im System, models/review_request.OUTCOMES)
+und als Begründung im Freitext. Wenn SMTP
 konfiguriert ist (services/mailer.py), bekommen Admins eine E-Mail zu jeder neuen
 Anfrage und die Person eine E-Mail mit dem Ergebnis, sobald die Anfrage erledigt
 ist; ohne SMTP steht das Ergebnis nur unter "Meine Lebensläufe"."""
@@ -14,6 +16,7 @@ import threading
 from flask import Blueprint, jsonify, request, session
 
 import db
+from models.review_request import OUTCOMES
 from services import mailer
 
 review_requests_api = Blueprint("review_requests_api", __name__, url_prefix="/api/review-requests")
@@ -30,6 +33,7 @@ def _serialize(row):
     for key in ("created_at", "handled_at"):
         if row.get(key):
             row[key] = row[key].isoformat()
+    row["outcome_label"] = OUTCOMES.get(row.get("outcome"))
     return row
 
 
@@ -47,14 +51,16 @@ def _notify_admins(request_id, user_name, position):
                             exc_info=True)
 
 
-def result_text(user_name, position, note):
+def result_text(user_name, position, note, outcome=None):
     """E-Mail an die Person, sobald ihre Anfrage erledigt ist (ohne Namen des Admins)."""
+    label = OUTCOMES.get(outcome)
     base_url = os.environ.get("APP_BASE_URL", "").rstrip("/")
     link = f": {base_url}/resumes" if base_url else "."  # ohne APP_BASE_URL kein halber Link
     return (f"Hallo {user_name},\n\n"
             f"deine Anfrage auf menschliche Prüfung der Matching-Einschätzung"
             f"{f' zur Stelle „{position}“' if position else ''} ist erledigt.\n\n"
-            f"Ergebnis der Prüfung: {note}\n\n"
+            + (f"Ergebnis der Prüfung: {label}\n\nBegründung: {note}\n\n" if label
+               else f"Ergebnis der Prüfung: {note}\n\n") +
             "Die Prüfung hat ein Mensch vorgenommen. Du findest das Ergebnis auch unter "
             f"„Meine Lebensläufe“ im Kasten „Deine Prüfanfragen“{link}\n")
 
@@ -183,7 +189,8 @@ def list_review_requests():
     if status not in (None, "", "open", "done"):
         return jsonify(error="Unbekannter Status."), 400
     rows = db.list_review_requests(status=status or None)
-    return jsonify(review_requests=[_serialize(r) for r in rows], open_count=db.count_open_review_requests())
+    return jsonify(review_requests=[_serialize(r) for r in rows], open_count=db.count_open_review_requests(),
+                   outcomes=OUTCOMES)
 
 
 @review_requests_api.route("/<int:request_id>", methods=["PATCH"])
@@ -205,7 +212,8 @@ def update_review_request(request_id):
           type: object
           properties:
             status: {type: string, enum: [open, done]}
-            admin_note: {type: string, description: "Ergebnis der Prüfung; sieht die Person in ihrer Übersicht."}
+            outcome: {type: string, enum: [confirmed, not_accurate, system_error], description: "Ergebnis der Prüfung; Pflicht bei done."}
+            admin_note: {type: string, description: "Begründung des Ergebnisses; sieht die Person in ihrer Übersicht."}
     responses:
       200:
         description: Gespeichert.
@@ -221,9 +229,14 @@ def update_review_request(request_id):
     if status not in ("open", "done"):
         return jsonify(error="Unbekannter Status."), 400
     note = (data.get("admin_note") or "").strip()[:MESSAGE_MAX] or None
+    outcome = data.get("outcome") or None
+    if outcome is not None and outcome not in OUTCOMES:
+        return jsonify(error="Unbekanntes Ergebnis."), 400
+    if status == "done" and not outcome:
+        return jsonify(error="Bitte das Ergebnis der Prüfung auswählen."), 400
     if status == "done" and not note:
-        return jsonify(error="Bitte das Ergebnis der Prüfung kurz festhalten."), 400
-    if not db.resolve_review_request(request_id, session["user_id"], note, status):
+        return jsonify(error="Bitte das Ergebnis der Prüfung kurz begründen."), 400
+    if not db.resolve_review_request(request_id, session["user_id"], note, status, outcome):
         return jsonify(error="Anfrage nicht gefunden."), 404
     mail = False
     if status == "done" and mailer.configured():
@@ -232,7 +245,7 @@ def update_review_request(request_id):
         if person and person.get("email"):
             job = db.get_job(item["job_id"]) if item.get("job_id") else None
             name = f"{person.get('first_name') or ''} {person.get('last_name') or ''}".strip()
-            body = result_text(name, job["position"] if job else None, note)
+            body = result_text(name, job["position"] if job else None, note, outcome)
             threading.Thread(target=_notify_requester, daemon=True,
                              args=(request_id, person["email"], body)).start()
             mail = True

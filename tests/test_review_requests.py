@@ -38,6 +38,9 @@ class ReviewRequestApiTest(unittest.TestCase):
             "resolve": mock.patch.object(rr.db, "resolve_review_request", return_value=True),
             "list": mock.patch.object(rr.db, "list_review_requests", return_value=[]),
             "thread": mock.patch.object(rr.threading, "Thread"),
+            # Unabhängig von SMTP_HOST in der lokalen .env (Mailpit); Tests mit
+            # E-Mail patchen configured selbst auf True.
+            "mail_configured": mock.patch.object(rr.mailer, "configured", return_value=False),
         }
         self.m = {name: p.start() for name, p in patches.items()}
         for p in patches.values():
@@ -87,11 +90,20 @@ class ReviewRequestApiTest(unittest.TestCase):
         self._login("admin", user_id=1)
         self.assertEqual(self.client.get("/api/review-requests?status=open").status_code, 200)
         self.m["list"].assert_called_with(status="open")
-        # Erledigt nur mit festgehaltenem Ergebnis
+        # Erledigt nur mit festem Ergebnis und Begründung
         self.assertEqual(self.client.patch("/api/review-requests/5", json={"status": "done"}).status_code, 400)
-        res = self.client.patch("/api/review-requests/5", json={"status": "done", "admin_note": "Geprüft."})
+        self.assertEqual(self.client.patch("/api/review-requests/5",
+                                           json={"status": "done", "admin_note": "Geprüft."}).status_code, 400)
+        self.assertEqual(self.client.patch("/api/review-requests/5",
+                                           json={"status": "done", "outcome": "confirmed"}).status_code, 400)
+        self.assertEqual(self.client.patch("/api/review-requests/5",
+                                           json={"status": "done", "outcome": "egal", "admin_note": "x"}).status_code,
+                         400)
+        self.m["resolve"].assert_not_called()
+        res = self.client.patch("/api/review-requests/5",
+                                json={"status": "done", "outcome": "confirmed", "admin_note": "Geprüft."})
         self.assertEqual(res.status_code, 200)
-        self.m["resolve"].assert_called_once_with(5, 1, "Geprüft.", "done")
+        self.m["resolve"].assert_called_once_with(5, 1, "Geprüft.", "done", "confirmed")
         self.assertFalse(res.get_json()["mail"])  # ohne SMTP keine E-Mail
         self.m["thread"].assert_not_called()
 
@@ -102,11 +114,13 @@ class ReviewRequestApiTest(unittest.TestCase):
                 mock.patch.object(rr.db, "get_review_request", return_value={"id": 5, "user_id": 7, "job_id": 3}), \
                 mock.patch.object(rr.db, "get_user", return_value=person):
             res = self.client.patch("/api/review-requests/5",
-                                    json={"status": "done", "admin_note": "Kenntnis fehlt im Lebenslauf."})
+                                    json={"status": "done", "outcome": "not_accurate",
+                                          "admin_note": "Kenntnis fehlt im Lebenslauf."})
             self.assertTrue(res.get_json()["mail"])
             args = self.m["thread"].call_args.kwargs["args"]
             self.assertEqual(args[:2], (5, "bea@example.org"))
-            for part in ("Bea Muster", "Bilanzbuchhalterin", "Kenntnis fehlt im Lebenslauf.", "Deine Prüfanfragen"):
+            for part in ("Bea Muster", "Bilanzbuchhalterin", "Einschätzung trifft nicht zu",
+                         "Kenntnis fehlt im Lebenslauf.", "Deine Prüfanfragen"):
                 self.assertIn(part, args[2])
             # Wieder öffnen schickt nichts
             self.m["thread"].reset_mock()

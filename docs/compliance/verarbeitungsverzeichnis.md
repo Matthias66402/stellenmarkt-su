@@ -189,7 +189,7 @@ Stand: 03.12.2026 · Phase 4, Schritt 2 des Sicherheitsplans · **Entwurf, recht
 - **Daten:**
   - Nachricht, Stelle, Lebenslauf
   - damaliger Wert
-  - Status, Ergebnis, bearbeitende Person
+  - Status, Ergebnis (bestätigt / trifft nicht zu / Fehler im System) mit Begründung, bearbeitende Person
 - **Empfänger:** Administration, Hosting.
 - **Drittland:** nein.
 - **Frist:** bis zur Kontolöschung.

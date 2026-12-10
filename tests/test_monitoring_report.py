@@ -64,6 +64,21 @@ class SummarizeTest(unittest.TestCase):
         self.assertEqual(report["injection_verdacht"], 1)
         self.assertEqual(len(report["warnungen"]), 2)
 
+    def test_review_outcomes_counted_and_system_error_warns(self):
+        reviews = [{"id": 1, "created_at": NOW - timedelta(days=5), "status": "done",
+                    "handled_at": NOW - timedelta(days=1), "outcome": "confirmed"},
+                   {"id": 2, "created_at": NOW - timedelta(days=5), "status": "done",
+                    "handled_at": NOW - timedelta(days=1), "outcome": "system_error"},
+                   {"id": 3, "created_at": NOW - timedelta(days=90), "status": "done",
+                    "handled_at": NOW - timedelta(days=60), "outcome": "system_error"},  # vor dem Zeitraum
+                   {"id": 4, "created_at": NOW - timedelta(days=5), "status": "done",
+                    "handled_at": NOW - timedelta(days=2), "outcome": None}]            # vor Einführung des Felds
+        report = mr.summarize([], [], reviews, NOW, SINCE)
+        self.assertEqual(report["pruefantraege_ergebnisse"], {"confirmed": 1, "ohne": 1, "system_error": 1})
+        self.assertEqual(report["pruefantraege_fehler_im_system"], [2])
+        self.assertEqual(len(report["warnungen"]), 1)
+        self.assertIn("Fehler im System", report["warnungen"][0])
+
     def test_paused_matching_is_reported(self):
         with mock.patch.dict(os.environ, {"MATCHING_PAUSED": "1"}):
             report = mr.summarize([], [], [], NOW, SINCE)

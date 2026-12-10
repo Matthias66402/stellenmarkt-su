@@ -6,7 +6,8 @@ import DetailHeader from '../components/DetailHeader'
 // Anfragen auf menschliche Prüfung einer Matching-Einschätzung (nur Admins,
 // api/review_requests.py). Der Admin öffnet die Person mit ?job=<id> (dort
 // stehen Einschätzung, Begründung und Lebenslauf), prüft und hält das
-// Ergebnis fest - die Person sieht es unter "Meine Lebensläufe".
+// Ergebnis fest (feste Auswahl + Begründung) - die Person sieht beides unter
+// "Meine Lebensläufe".
 function formatDateTime(iso) {
     if (!iso) return ''
     const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(iso) ? iso : `${iso}Z`)
@@ -16,8 +17,9 @@ function formatDateTime(iso) {
     })
 }
 
-function ReviewItem({ item, onSaved }) {
+function ReviewItem({ item, outcomes, onSaved }) {
     const [note, setNote] = useState(item.admin_note || '')
+    const [outcome, setOutcome] = useState(item.outcome || '')
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
     const done = item.status === 'done'
@@ -28,6 +30,7 @@ function ReviewItem({ item, onSaved }) {
         try {
             await apiPatch(`/api/review-requests/${item.id}`, {
                 status,
+                outcome: outcome || null,
                 admin_note: note,
             })
             onSaved()
@@ -69,7 +72,11 @@ function ReviewItem({ item, onSaved }) {
             {done ? (
                 <>
                     <p className="review-item-note">
-                        <i className="fa-solid fa-user-check" /> {item.admin_note}
+                        <i className="fa-solid fa-user-check" />{' '}
+                        {item.outcome_label && (
+                            <strong>{item.outcome_label}: </strong>
+                        )}
+                        {item.admin_note}
                     </p>
                     <div className="review-item-meta">
                         Erledigt am {formatDateTime(item.handled_at)}{' '}
@@ -85,8 +92,23 @@ function ReviewItem({ item, onSaved }) {
                 </>
             ) : (
                 <>
+                    <fieldset className="review-outcome">
+                        <legend>Ergebnis der Prüfung (sieht die Person)</legend>
+                        {Object.entries(outcomes).map(([value, label]) => (
+                            <label key={value}>
+                                <input
+                                    type="radio"
+                                    name={`outcome-${item.id}`}
+                                    value={value}
+                                    checked={outcome === value}
+                                    onChange={() => setOutcome(value)}
+                                />{' '}
+                                {label}
+                            </label>
+                        ))}
+                    </fieldset>
                     <label htmlFor={`note-${item.id}`}>
-                        Ergebnis der Prüfung (sieht die Person)
+                        Begründung (sieht die Person)
                     </label>
                     <textarea
                         id={`note-${item.id}`}
@@ -100,7 +122,7 @@ function ReviewItem({ item, onSaved }) {
                         className="subtle-btn"
                         type="button"
                         onClick={() => save('done')}
-                        disabled={saving || !note.trim()}
+                        disabled={saving || !outcome || !note.trim()}
                     >
                         Als erledigt markieren
                     </button>
@@ -158,7 +180,12 @@ export default function ReviewsPage() {
                 (data.review_requests.length > 0 ? (
                     <ul className="review-list">
                         {data.review_requests.map((item) => (
-                            <ReviewItem key={item.id} item={item} onSaved={load} />
+                            <ReviewItem
+                                key={item.id}
+                                item={item}
+                                outcomes={data.outcomes || {}}
+                                onSaved={load}
+                            />
                         ))}
                     </ul>
                 ) : (

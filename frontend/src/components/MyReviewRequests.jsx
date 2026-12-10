@@ -50,6 +50,9 @@ export default function MyReviewRequests() {
                         {item.admin_note && (
                             <p className="review-item-note">
                                 <i className="fa-solid fa-user-check" />{' '}
+                                {item.outcome_label && (
+                                    <strong>{item.outcome_label}: </strong>
+                                )}
                                 {item.admin_note}
                             </p>
                         )}

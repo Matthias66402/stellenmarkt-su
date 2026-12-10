@@ -2531,6 +2531,9 @@ html.react-app .data-export .subtle-btn {
 .review-item-message { margin: 8px 0; white-space: pre-wrap; }
 .review-item-note { margin: 6px 0 0; font-size: 0.85rem; color: #3f6a22; white-space: pre-wrap; }
 .review-item textarea { width: 100%; font: inherit; font-size: 0.85rem; }
+/* Festes Ergebnis der Prüfung (/reviews) */
+.review-outcome { border: 0; padding: 0; margin: 4px 0 8px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; }
+.review-outcome legend { padding: 0; margin-bottom: 4px; }
 
 /* KI-Protokolle (Admin, /ai-logs) */
 .log-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }

@@ -126,7 +126,7 @@ Die Einzelheiten beschreibt `menschliche-aufsicht.md`. Eingebaut sind:
 - keine automatische Absage
 - Begründung zu jedem Wert
 - bestätigte Gebrauchsanweisung
-- Antrag auf menschliche Prüfung mit Bearbeitung durch die Administration (`/reviews`)
+- Antrag auf menschliche Prüfung mit Bearbeitung durch die Administration (`/reviews`): festes Ergebnis (bestätigt / trifft nicht zu / Fehler im System) und Begründung, beides sieht die Person
 - „Wer hat dich gesehen?“
 - Anhalten des Matchings mit `MATCHING_PAUSED=1` (Art. 14 Abs. 4 e)
 - Personensuche im Assistenten nur mit geprüften Modellen (`PERSON_SEARCH_MODELS`)

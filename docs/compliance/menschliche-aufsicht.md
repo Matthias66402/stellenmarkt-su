@@ -15,7 +15,7 @@ der Gebrauchsanweisung (`gebrauchsanweisung-betreiber.md`).
 | Rolle | Wer | Aufgabe |
 |---|---|---|
 | Betreiber | Person beim Stellenanbieter mit Fachkenntnis der Stelle und Befugnis, vom Vorschlag abzuweichen | prüft jeden Vorschlag selbst, entscheidet über Kontakt, Einladung, Absage |
-| Anbieter, Administration | Rolle `admin` | bearbeitet Anträge auf menschliche Prüfung, wertet Protokolle aus, hält das Matching bei Fehlern an |
+| Anbieter, Administration | Rolle `admin` | bearbeitet Anträge auf menschliche Prüfung mit festem Ergebnis (Einschätzung bestätigt / trifft nicht zu / Fehler im System) und Begründung, wertet Protokolle aus, hält das Matching bei Fehlern an |
 | Anbieter, Entwicklung | wer Profil, Schwelle oder Modelle ändert | Pflichtprüfungen vor jedem Release (`risikomanagement.md` Abschnitt 1) |
 | Betroffene | Stellensuchende | sehen „Wer hat dich gesehen?“ mit Begründung und können eine menschliche Prüfung anfordern |
 

@@ -439,9 +439,13 @@ def init_db():
                     status VARCHAR(20) NOT NULL DEFAULT 'open',
                     handled_at TIMESTAMP,
                     handled_by INT REFERENCES users(id) ON DELETE SET NULL,
-                    admin_note TEXT
+                    admin_note TEXT,
+                    outcome VARCHAR(20)
                 )
             """)
+            # Festes Ergebnis der Prüfung (models/review_request.OUTCOMES), für
+            # die Beobachtung im Betrieb (monitoring_report.py).
+            cur.execute("ALTER TABLE review_requests ADD COLUMN IF NOT EXISTS outcome VARCHAR(20)")
             cur.execute("CREATE INDEX IF NOT EXISTS review_requests_status_idx ON review_requests (status, created_at)")
 
             # Meldungen rechtswidriger Stellenanzeigen (DSA Art. 16, 17),

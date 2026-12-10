@@ -19,7 +19,7 @@ anzupassen.
 | Nutzung | Wer nutzt welche Funktion des Matchings wie oft? | `ai_decision_log` | Einträge je Funktion und Rolle, Zahl der Stellenanbieter mit Kandidatenlisten |
 | Menschliche Prüfung (M4, K4) | Sehen sich Stellenanbieter die Vorschläge an, bevor sie handeln? | `ai_decision_log` (`matching_resumes`, `match_explanation`), `access_log` | Anteil der gezeigten Personen, zu denen der Stellenanbieter die Begründung oder Profil bzw. Lebenslauf geöffnet hat |
 | Genauigkeit (K2) | Verschiebt sich die Verteilung der Werte? | `ai_decision_log` | Median der gezeigten Werte, Anzahl knapp über der Schwelle |
-| Diskriminierung, Fehlvorschläge (K1, K2) | Melden Betroffene falsche oder benachteiligende Einschätzungen? | `review_requests`, Meldungen von Stellenanbietern (Art. 26 Abs. 5) | neue, offene, überfällige Prüfanträge; Inhalt der Anträge |
+| Diskriminierung, Fehlvorschläge (K1, K2) | Melden Betroffene falsche oder benachteiligende Einschätzungen? | `review_requests`, Meldungen von Stellenanbietern (Art. 26 Abs. 5) | neue, offene, überfällige Prüfanträge; Ergebnisse der erledigten (bestätigt / trifft nicht zu / Fehler im System); Inhalt der Anträge |
 | Manipulation (K3) | Gibt es eingeschleuste Anweisungen in Uploads? | `ai_decision_log` (`injection_suspected`) | Zahl der Verdachtsfälle |
 | Modellstand | Antwortet ein anderer Modellstand als der geprüfte? | `services/model_versions.py`, Log, Langfuse | Abweichung vom Stand in `SNAPSHOTS` |
 | Betrieb | Fehler, Ausfälle, Kosten der KI-Aufrufe | Langfuse, Server-Logs, `ai_usage` | Fehlerrate, Antwortzeit, Token |
@@ -51,6 +51,7 @@ lässt sich das Ergebnis ablegen. Der Exit-Code ist 1, wenn eine Warnschwelle
 | Wenig menschliche Prüfung (M4) | ab 20 gezeigten Personen weniger als 25 % mit Begründung oder geöffnetem Profil | bei den Stellenanbietern nachfragen; Hinweise und Anleitung prüfen; Schulung (`ki-kompetenz.md`) |
 | Werte knapp über der Schwelle | mehr als die Hälfte der gezeigten Werte unter Schwelle + 0,03 | `eval_matching.py` laufen lassen, Schwelle prüfen (Änderung nach `technische-dokumentation.md` 2f) |
 | Überfällige Prüfanträge | offen seit mehr als 30 Tagen | sofort bearbeiten; Frist nach DSGVO Art. 12 Abs. 3 |
+| Prüfantrag mit „Fehler im System“ | mindestens einer im Zeitraum erledigt | Ursache klären; bei Verdacht auf Benachteiligung oder wiederkehrendem Fehler Matching anhalten (`menschliche-aufsicht.md` Abschnitt 3) |
 | Injection-Verdacht | mindestens ein Fall | Eintrag ansehen; bei Treffer Upload prüfen, Muster ergänzen, Red-Team-Fall erwägen |
 | Modellstand abweichend | jede Abweichung | Pflichtprüfungen mit dem neuen Stand; scheitern sie: Matching anhalten (`menschliche-aufsicht.md` Abschnitt 3) |
 | Matching angehalten | – | daran erinnern, dass der Schalter noch gesetzt ist |

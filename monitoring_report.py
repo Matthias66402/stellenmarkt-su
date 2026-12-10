@@ -7,7 +7,8 @@ Wertet aus:
   Injection-Verdacht
 - Zugriffsprotokoll (access_log): Profile und Lebensläufe, die
   Stellenanbieter zu einer Stelle geöffnet haben
-- Prüfanträge (review_requests): neue, offene, überfällige
+- Prüfanträge (review_requests): neue, offene, überfällige, Ergebnisse der im
+  Zeitraum erledigten (bestätigt / trifft nicht zu / Fehler im System)
 
 Maßnahme M4 (Automatisierungsgläubigkeit): Je Person, die ein Stellenanbieter
 in einer Kandidatenliste gesehen hat, wird gezählt, ob er die Begründung
@@ -74,6 +75,8 @@ def summarize(decisions, accesses, reviews, now, since, threshold=MIN_MATCH_SIMI
     open_reviews = [r for r in reviews if r["status"] == "open"]
     overdue = [r for r in open_reviews if r["created_at"] < now - timedelta(days=REVIEW_REQUEST_DEADLINE_DAYS)]
     injections = [d for d in decisions if d["function"] == "injection_suspected"]
+    handled = [r for r in reviews if r["status"] == "done" and r.get("handled_at") and r["handled_at"] >= since]
+    outcomes = Counter(r.get("outcome") or "ohne" for r in handled)
 
     report = {
         "zeitraum": [since.isoformat(timespec="minutes"), now.isoformat(timespec="minutes")],
@@ -90,6 +93,8 @@ def summarize(decisions, accesses, reviews, now, since, threshold=MIN_MATCH_SIMI
         "pruefantraege_neu": sum(1 for r in reviews if r["created_at"] >= since),
         "pruefantraege_offen": len(open_reviews),
         "pruefantraege_ueberfaellig": [r["id"] for r in overdue],
+        "pruefantraege_ergebnisse": dict(sorted(outcomes.items())),
+        "pruefantraege_fehler_im_system": [r["id"] for r in handled if r.get("outcome") == "system_error"],
         "injection_verdacht": len(injections),
         "matching_angehalten": os.environ.get("MATCHING_PAUSED", "0") == "1",
     }
@@ -103,6 +108,10 @@ def summarize(decisions, accesses, reviews, now, since, threshold=MIN_MATCH_SIMI
                         f"eval_matching.py prüfen")
     if overdue:
         warnings.append(f"{len(overdue)} Prüfantrag/-anträge länger als {REVIEW_REQUEST_DEADLINE_DAYS} Tage offen")
+    if report["pruefantraege_fehler_im_system"]:
+        warnings.append(f"Prüfantrag/-anträge {report['pruefantraege_fehler_im_system']} mit Ergebnis "
+                        f"'Fehler im System' - Ursache klären, Matching anhalten erwägen "
+                        f"(menschliche-aufsicht.md Abschnitt 3)")
     if injections:
         warnings.append(f"{len(injections)} Verdacht/Verdachtsfälle auf eingeschleuste Anweisungen - "
                         f"Einträge im KI-Protokoll ansehen")
@@ -122,7 +131,7 @@ def _load(since):
             cur.execute("SELECT actor_role, actor_customer_id, job_id, subject_user_id "
                         "FROM access_log WHERE created_at >= %s", (since,))
             accesses = cur.fetchall()
-            cur.execute("SELECT id, created_at, status FROM review_requests")
+            cur.execute("SELECT id, created_at, status, handled_at, outcome FROM review_requests")
             reviews = cur.fetchall()
         return decisions, accesses, reviews
     finally:
@@ -152,6 +161,8 @@ def _print(report):
           f"{report['werte_knapp_ueber_schwelle']}")
     print(f"Prüfanträge: neu {report['pruefantraege_neu']}, offen {report['pruefantraege_offen']}, "
           f"überfällig {len(report['pruefantraege_ueberfaellig'])}")
+    results = ", ".join(f"{k} {n}" for k, n in report["pruefantraege_ergebnisse"].items())
+    print(f"Prüfanträge erledigt im Zeitraum: {results or 'keine'}")
     print(f"Injection-Verdacht: {report['injection_verdacht']}")
     for check in report.get("modellstand", []):
         print(f"Modellstand {check['modell']}: {check['stand']}" + ("  ABWEICHUNG" if check["abweichung"] else ""))
