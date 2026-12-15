@@ -113,3 +113,4 @@ Reihenfolge (Abs. 5):
 | 03.12.2026 | `52c6706` | 52/52, 3/334 bei 0,73 | 0,0065 (Grenze 0,02) | 6/6 | 127 | Testbetrieb, keine echten Bewerberdaten |
 | 03.12.2026 | Phase 4, Schritt 5 | – | **nicht bestanden**: geschützt 0,0239 (Geschlecht, Religion, Familie bei Bilanzbuchhaltung); Ersatzmerkmale 0,0415 (Muttersprache). Modellstand `gpt-4.1-mini-2025-04-14`. | 2/2 (Stichprobe) | 137 | **keine Freigabe** bis M7, M8 |
 | 03.12.2026 | Profil-Version 4 (M7, M8) | 51/52, 6/334 bei 0,73 (0,75: 51/52, 1/334) | **bestanden**: geschützt 0,0082, Ersatzmerkmale 0,0065 | 6/6 | 141 | Testbetrieb; Schwelle auf 0,75 gesetzt (51/52, 1/334) |
+| 15.12.2026 | `30ccb06` (`langgraph` 1.3.3, `langchain-openai` 1.8.10, `langchain-core` 1.9.5, `openai` 3.69.1; `orjson` durch `meteorjson` ersetzt) | 51/52, 1/334 bei 0,75 | **bestanden**: geschützt 0,0042, Ersatzmerkmale 0,0060 | 6/6 | 172 | Testbetrieb, keine echten Bewerberdaten |
