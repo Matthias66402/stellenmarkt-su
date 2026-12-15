@@ -5,7 +5,8 @@
 # (auch Dependabot-PRs) neu erzeugen - ohne Constraints, damit neue Versionen greifen:
 #   docker compose run --rm --no-deps -T app sh -c "pip install -q -U -r requirements.txt && pip freeze --exclude-editable"
 # Ausgabe unter diesen Kopf setzen, danach Tests, Auswertungen und Red-Team-Runner.
-# Stand: 03.12.2026, Python 3.14.
+# Stand: 03.12.2026, Python 3.14; am 15.12.2026 orjson (PYSEC-2026-4403 bis -4406, ohne Fix)
+# durch den Fork meteorjson ersetzt (langsmith, langgraph-sdk, langgraph-checkpoint-postgres).
 annotated-types==0.8.0
 anyio==4.16.0
 attrs==26.1.0
@@ -45,12 +46,13 @@ langchain-protocol==0.0.22
 langfuse==5.2.0
 langgraph==1.2.24
 langgraph-checkpoint==4.3.2
-langgraph-checkpoint-postgres==3.2.1
+langgraph-checkpoint-postgres==3.3.0
 langgraph-prebuilt==1.1.3
-langgraph-sdk==0.4.14
-langsmith==0.16.3
+langgraph-sdk==0.4.17
+langsmith==0.16.12
 lxml==6.2.1
 MarkupSafe==3.0.4
+meteorjson==3.13.0
 mistune==3.4.0
 odfpy==1.4.1
 openai==3.61.0
@@ -62,7 +64,6 @@ opentelemetry-exporter-otlp-proto-http==1.45.3
 opentelemetry-proto==1.45.3
 opentelemetry-sdk==1.45.3
 opentelemetry-semantic-conventions==0.66b3
-orjson==3.13.0
 ormsgpack==1.13.1
 packaging==26.4
 pgvector==0.5.1
