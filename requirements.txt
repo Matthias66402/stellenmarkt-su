@@ -4,7 +4,7 @@ Flask-Cors
 flasgger
 groq
 openai
-langfuse>=5.2,<6  # Tracing-API (observe, propagate_attributes, mask_otel_spans) wie in services/tracing.py
+langfuse>=5.3.0,<6  # Tracing-API (observe, propagate_attributes, mask_otel_spans) wie in services/tracing.py
 python-dotenv
 psycopg2-binary
 SQLAlchemy
